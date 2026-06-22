@@ -1,0 +1,4 @@
+reference_number,transaction_date,currency,amount,counterparty,description
+INV001,2025-06-01,USD,1000,ABC,Payment
+INV002,2025-06-01,USD,470,XYZ,Payment
+INV999,2025-06-01,USD,200,TEST,Payment
