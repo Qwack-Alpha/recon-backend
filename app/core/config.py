@@ -3,6 +3,13 @@ from pydantic_settings import (
     SettingsConfigDict
 )
 
+import os
+
+print("ENV CHECK")
+print("DATABASE_URL =", os.getenv("DATABASE_URL"))
+print("JWT_SECRET =", os.getenv("JWT_SECRET"))
+print("AGENT_PROVIDER =", os.getenv("AGENT_PROVIDER"))
+
 
 class Settings(BaseSettings):
 
