@@ -220,3 +220,32 @@ def full_health():
 #             "status": "failed",
 #             "error": str(ex)
 #         }
+
+@router.get("/managed-identity-test")
+def managed_identity_test():
+
+    try:
+
+        from azure.identity import (
+            ManagedIdentityCredential
+        )
+
+        credential = (
+            ManagedIdentityCredential()
+        )
+
+        token = credential.get_token(
+            "https://database.windows.net/.default"
+        )
+
+        return {
+            "status": "success",
+            "token_length": len(token.token)
+        }
+
+    except Exception as ex:
+
+        return {
+            "status": "failed",
+            "error": str(ex)
+        }
