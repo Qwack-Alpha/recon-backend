@@ -86,8 +86,15 @@ class TransactionQueryRepository:
 
         rows = (
             query
-            .offset((page - 1) * size)
-            .limit(size)
+            .order_by(
+                ReconciliationResult.reconciliation_id.desc()
+            )
+            .offset(
+                (page - 1) * size
+            )
+            .limit(
+                size
+            )
             .all()
         )
 

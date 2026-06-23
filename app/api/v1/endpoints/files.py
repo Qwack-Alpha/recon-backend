@@ -39,7 +39,6 @@ def upload_file(
     ),
 
     source_type: str = Form(...),
-    uploaded_by: int = Form(...),
     file: UploadFile = File(...),
     db: Session = Depends(get_db)
 ):
@@ -49,7 +48,9 @@ def upload_file(
         uploaded_file = (
             FileService.upload_file(
                 db=db,
-                uploaded_by=uploaded_by,
+                uploaded_by=int(
+                    user["sub"]
+                ),
                 source_type=source_type,
                 file=file
             )
@@ -70,7 +71,12 @@ def upload_file(
                 uploaded_file.records_uploaded,
 
             "status":
-                uploaded_file.status
+                uploaded_file.status,
+
+            "uploaded_by":
+                int(
+                    user["sub"]
+                )
         }
 
     except Exception as ex:
@@ -83,6 +89,14 @@ def upload_file(
 
 @router.get("")
 def get_files(
+
+    user=Depends(
+        require_role(
+            "ADMIN",
+            "AUDITOR"
+        )
+    ),
+
     db: Session = Depends(get_db)
 ):
 
@@ -106,6 +120,9 @@ def get_files(
 
             "records_uploaded":
                 file.records_uploaded,
+
+            "uploaded_by":
+                file.uploaded_by,
 
             "uploaded_at":
                 file.uploaded_at

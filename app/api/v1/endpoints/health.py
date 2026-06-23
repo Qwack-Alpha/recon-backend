@@ -23,7 +23,6 @@ def health():
 def environment_health():
 
     return {
-        "agent_provider": settings.AGENT_PROVIDER,
 
         "database_url_configured": bool(
             settings.DATABASE_URL
@@ -133,8 +132,6 @@ def full_health():
             if settings.DATABASE_URL
             else "not_configured"
         ),
-
-        "agent_provider": settings.AGENT_PROVIDER,
 
         "storage_configured": bool(
             settings.AZURE_STORAGE_CONNECTION_STRING
