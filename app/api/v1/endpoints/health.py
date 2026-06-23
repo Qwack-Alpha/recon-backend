@@ -276,3 +276,73 @@ def odbc_drivers():
     return {
         "drivers": pyodbc.drivers()
     }
+
+@router.get("/azure-sql-test")
+def azure_sql_test():
+
+    try:
+
+        from azure.identity import (
+            ManagedIdentityCredential
+        )
+
+        import pyodbc
+        import struct
+
+        credential = (
+            ManagedIdentityCredential()
+        )
+
+        token = credential.get_token(
+            "https://database.windows.net/.default"
+        )
+
+        token_bytes = token.token.encode(
+            "utf-16-le"
+        )
+
+        exptoken = struct.pack(
+            f"<I{len(token_bytes)}s",
+            len(token_bytes),
+            token_bytes
+        )
+
+        SQL_COPT_SS_ACCESS_TOKEN = 1256
+
+        conn_str = (
+            "Driver={ODBC Driver 18 for SQL Server};"
+            f"Server=tcp:{settings.AZURE_SQL_SERVER},1433;"
+            f"Database={settings.AZURE_SQL_DATABASE};"
+            "Encrypt=yes;"
+            "TrustServerCertificate=no;"
+        )
+
+        conn = pyodbc.connect(
+            conn_str,
+            attrs_before={
+                SQL_COPT_SS_ACCESS_TOKEN:
+                    exptoken
+            }
+        )
+
+        cursor = conn.cursor()
+
+        cursor.execute(
+            "SELECT DB_NAME()"
+        )
+
+        row = cursor.fetchone()
+
+        conn.close()
+
+        return {
+            "status": "connected",
+            "database": row[0]
+        }
+
+    except Exception as ex:
+
+        return {
+            "status": "failed",
+            "error": str(ex)
+        }
