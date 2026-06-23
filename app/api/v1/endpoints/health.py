@@ -10,8 +10,9 @@ router = APIRouter(
 )
 
 
-@router.get("")
+@router.get("/")
 def health():
+
     return {
         "application": "ReconSphere AI",
         "status": "running"
@@ -23,8 +24,12 @@ def environment_health():
 
     return {
         "agent_provider": settings.AGENT_PROVIDER,
-        "database_url_configured": bool(settings.DATABASE_URL),
-        "jwt_secret_configured": bool(settings.JWT_SECRET),
+        "database_url_configured": bool(
+            settings.DATABASE_URL
+        ),
+        "jwt_secret_configured": bool(
+            settings.JWT_SECRET
+        ),
         "azure_openai_endpoint_configured": bool(
             settings.AZURE_OPENAI_ENDPOINT
         ),
@@ -84,6 +89,18 @@ def full_health():
         "application": "ReconSphere AI",
         "status": "running",
         "database": database_status,
+        "database_url_type": (
+            "sqlite"
+            if settings.DATABASE_URL.startswith(
+                "sqlite"
+            )
+            else "azure_sql"
+        ),
+        "database_url_preview": (
+            settings.DATABASE_URL.split(":")[0]
+            if settings.DATABASE_URL
+            else "not_configured"
+        ),
         "agent_provider": settings.AGENT_PROVIDER,
         "storage_configured": bool(
             settings.AZURE_STORAGE_CONNECTION_STRING
