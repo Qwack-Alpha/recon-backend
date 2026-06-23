@@ -1,4 +1,4 @@
-import os
+from io import BytesIO
 
 from reportlab.platypus import (
     SimpleDocTemplate,
@@ -20,12 +20,8 @@ from app.repositories.report_data_repository import (
     ReportDataRepository
 )
 
-
-REPORT_DIR = "reports"
-
-os.makedirs(
-    REPORT_DIR,
-    exist_ok=True
+from app.services.storage_service import (
+    StorageService
 )
 
 
@@ -41,13 +37,10 @@ class ReportService:
             f"{report_type.lower()}_report.pdf"
         )
 
-        file_path = os.path.join(
-            REPORT_DIR,
-            file_name
-        )
+        pdf_buffer = BytesIO()
 
         doc = SimpleDocTemplate(
-            file_path
+            pdf_buffer
         )
 
         styles = getSampleStyleSheet()
@@ -351,11 +344,23 @@ class ReportService:
 
         doc.build(content)
 
+        pdf_bytes = (
+            pdf_buffer.getvalue()
+        )
+
+        storage_result = (
+            StorageService.upload_report(
+                file_bytes=pdf_bytes,
+                file_name=file_name
+            )
+        )
+
         report = Report(
             report_type=report_type,
             file_name=file_name,
             generated_by=1,
-            storage_path=file_path
+            storage_path=
+                storage_result["storage_path"]
         )
 
         return (

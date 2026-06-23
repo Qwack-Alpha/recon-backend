@@ -4,9 +4,7 @@ from fastapi import (
     HTTPException
 )
 
-from fastapi.responses import (
-    FileResponse
-)
+from fastapi.responses import RedirectResponse
 
 from sqlalchemy.orm import Session
 
@@ -96,8 +94,6 @@ def download_report(
             detail="Report not found"
         )
 
-    return FileResponse(
-        report.storage_path,
-        filename=report.file_name,
-        media_type="application/pdf"
+    return RedirectResponse(
+        url=report.storage_path
     )

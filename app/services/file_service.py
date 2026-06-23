@@ -1,4 +1,5 @@
-import os
+from io import BytesIO
+
 import pandas as pd
 
 from sqlalchemy.orm import Session
@@ -14,12 +15,8 @@ from app.repositories.transaction_repository import (
     TransactionRepository
 )
 
-
-UPLOAD_DIR = "uploads"
-
-os.makedirs(
-    UPLOAD_DIR,
-    exist_ok=True
+from app.services.storage_service import (
+    StorageService
 )
 
 
@@ -42,30 +39,33 @@ class FileService:
         file
     ):
 
-        file_path = os.path.join(
-            UPLOAD_DIR,
-            file.filename
+        file_bytes = file.file.read()
+
+        storage_result = (
+            StorageService.upload_file(
+                file_bytes=file_bytes,
+                file_name=file.filename
+            )
         )
 
-        with open(
-            file_path,
-            "wb"
-        ) as buffer:
-            buffer.write(
-                file.file.read()
-            )
+        storage_path = (
+            storage_result["storage_path"]
+        )
 
         if file.filename.endswith(".csv"):
+
             df = pd.read_csv(
-                file_path
+                BytesIO(file_bytes)
             )
 
         elif file.filename.endswith(".xlsx"):
+
             df = pd.read_excel(
-                file_path
+                BytesIO(file_bytes)
             )
 
         else:
+
             raise Exception(
                 "Unsupported file type"
             )
@@ -77,11 +77,11 @@ class FileService:
         ]
 
         if missing_columns:
+
             raise Exception(
                 f"Missing columns: {missing_columns}"
             )
 
-        # Convert transaction_date column
         df["transaction_date"] = pd.to_datetime(
             df["transaction_date"]
         )
@@ -89,7 +89,7 @@ class FileService:
         uploaded_file = UploadedFile(
             file_name=file.filename,
             source_type=source_type,
-            storage_path=file_path,
+            storage_path=storage_path,
             status="SUCCESS",
             uploaded_by=uploaded_by,
             records_uploaded=len(df)
