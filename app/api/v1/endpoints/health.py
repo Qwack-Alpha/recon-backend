@@ -267,3 +267,12 @@ def pyodbc_test():
             "status": "failed",
             "error": str(ex)
         }
+
+@router.get("/odbc-drivers")
+def odbc_drivers():
+
+    import pyodbc
+
+    return {
+        "drivers": pyodbc.drivers()
+    }
