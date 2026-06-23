@@ -158,65 +158,65 @@ def full_health():
     }
 
 
-@router.get("/azure-sql")
-def azure_sql_health():
+# @router.get("/azure-sql")
+# def azure_sql_health():
 
-    try:
+#     try:
 
-        from azure.identity import (
-            ManagedIdentityCredential
-        )
+#         from azure.identity import (
+#             ManagedIdentityCredential
+#         )
 
-        import pyodbc
+#         import pyodbc
 
-        credential = (
-            ManagedIdentityCredential()
-        )
+#         credential = (
+#             ManagedIdentityCredential()
+#         )
 
-        token = credential.get_token(
-            "https://database.windows.net/.default"
-        )
+#         token = credential.get_token(
+#             "https://database.windows.net/.default"
+#         )
 
-        conn_str = (
-            "Driver={ODBC Driver 18 for SQL Server};"
-            f"Server=tcp:{settings.AZURE_SQL_SERVER},1433;"
-            f"Database={settings.AZURE_SQL_DATABASE};"
-            "Encrypt=yes;"
-            "TrustServerCertificate=no;"
-        )
+#         conn_str = (
+#             "Driver={ODBC Driver 18 for SQL Server};"
+#             f"Server=tcp:{settings.AZURE_SQL_SERVER},1433;"
+#             f"Database={settings.AZURE_SQL_DATABASE};"
+#             "Encrypt=yes;"
+#             "TrustServerCertificate=no;"
+#         )
 
-        SQL_COPT_SS_ACCESS_TOKEN = 1256
+#         SQL_COPT_SS_ACCESS_TOKEN = 1256
 
-        token_bytes = token.token.encode(
-            "utf-16-le"
-        )
+#         token_bytes = token.token.encode(
+#             "utf-16-le"
+#         )
 
-        conn = pyodbc.connect(
-            conn_str,
-            attrs_before={
-                SQL_COPT_SS_ACCESS_TOKEN:
-                    token_bytes
-            }
-        )
+#         conn = pyodbc.connect(
+#             conn_str,
+#             attrs_before={
+#                 SQL_COPT_SS_ACCESS_TOKEN:
+#                     token_bytes
+#             }
+#         )
 
-        cursor = conn.cursor()
+#         cursor = conn.cursor()
 
-        cursor.execute(
-            "SELECT DB_NAME()"
-        )
+#         cursor.execute(
+#             "SELECT DB_NAME()"
+#         )
 
-        row = cursor.fetchone()
+#         row = cursor.fetchone()
 
-        conn.close()
+#         conn.close()
 
-        return {
-            "status": "connected",
-            "database": row[0]
-        }
+#         return {
+#             "status": "connected",
+#             "database": row[0]
+#         }
 
-    except Exception as ex:
+#     except Exception as ex:
 
-        return {
-            "status": "failed",
-            "error": str(ex)
-        }
+#         return {
+#             "status": "failed",
+#             "error": str(ex)
+#         }
