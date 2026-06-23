@@ -89,14 +89,12 @@ def blob_test():
         StorageService
     )
 
-    result = (
+    return (
         StorageService.upload_file(
             b"hello world",
             "test.txt"
         )
     )
-
-    return result
 
 
 @router.get("/full")
@@ -159,15 +157,21 @@ def full_health():
         )
     }
 
-    @router.get("/azure-sql")
+
+@router.get("/azure-sql")
 def azure_sql_health():
 
     try:
 
-        from azure.identity import ManagedIdentityCredential
+        from azure.identity import (
+            ManagedIdentityCredential
+        )
+
         import pyodbc
 
-        credential = ManagedIdentityCredential()
+        credential = (
+            ManagedIdentityCredential()
+        )
 
         token = credential.get_token(
             "https://database.windows.net/.default"
@@ -183,7 +187,9 @@ def azure_sql_health():
 
         SQL_COPT_SS_ACCESS_TOKEN = 1256
 
-        token_bytes = token.token.encode("utf-16-le")
+        token_bytes = token.token.encode(
+            "utf-16-le"
+        )
 
         conn = pyodbc.connect(
             conn_str,
