@@ -67,6 +67,22 @@ def database_health():
             "error": str(ex)
         }
 
+@router.get("/blob-test")
+def blob_test():
+
+    from app.services.storage_service import (
+        StorageService
+    )
+
+    result = (
+        StorageService.upload_file(
+            b"hello world",
+            "test.txt"
+        )
+    )
+
+    return result
+
 
 @router.get("/full")
 def full_health():
