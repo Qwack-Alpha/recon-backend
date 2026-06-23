@@ -249,3 +249,21 @@ def managed_identity_test():
             "status": "failed",
             "error": str(ex)
         }
+
+@router.get("/pyodbc-test")
+def pyodbc_test():
+
+    try:
+
+        import pyodbc
+
+        return {
+            "status": "pyodbc_import_ok"
+        }
+
+    except Exception as ex:
+
+        return {
+            "status": "failed",
+            "error": str(ex)
+        }
