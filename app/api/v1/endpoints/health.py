@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 from sqlalchemy import text
 
+from app.core.config import settings
 from app.database.database import engine
 
 router = APIRouter(
@@ -11,10 +12,31 @@ router = APIRouter(
 
 @router.get("")
 def health():
-
     return {
         "application": "ReconSphere AI",
         "status": "running"
+    }
+
+
+@router.get("/environment")
+def environment_health():
+
+    return {
+        "agent_provider": settings.AGENT_PROVIDER,
+        "database_url_configured": bool(settings.DATABASE_URL),
+        "jwt_secret_configured": bool(settings.JWT_SECRET),
+        "azure_openai_endpoint_configured": bool(
+            settings.AZURE_OPENAI_ENDPOINT
+        ),
+        "azure_openai_key_configured": bool(
+            settings.AZURE_OPENAI_KEY
+        ),
+        "azure_openai_deployment_configured": bool(
+            settings.AZURE_OPENAI_DEPLOYMENT
+        ),
+        "azure_storage_configured": bool(
+            settings.AZURE_STORAGE_CONNECTION_STRING
+        )
     }
 
 
@@ -39,3 +61,34 @@ def database_health():
             "database": "failed",
             "error": str(ex)
         }
+
+
+@router.get("/full")
+def full_health():
+
+    database_status = "connected"
+
+    try:
+
+        with engine.connect() as connection:
+
+            connection.execute(
+                text("SELECT 1")
+            )
+
+    except Exception as ex:
+
+        database_status = f"failed : {str(ex)}"
+
+    return {
+        "application": "ReconSphere AI",
+        "status": "running",
+        "database": database_status,
+        "agent_provider": settings.AGENT_PROVIDER,
+        "storage_configured": bool(
+            settings.AZURE_STORAGE_CONNECTION_STRING
+        ),
+        "openai_configured": bool(
+            settings.AZURE_OPENAI_ENDPOINT
+        )
+    }
