@@ -24,23 +24,37 @@ def environment_health():
 
     return {
         "agent_provider": settings.AGENT_PROVIDER,
+
         "database_url_configured": bool(
             settings.DATABASE_URL
         ),
+
         "jwt_secret_configured": bool(
             settings.JWT_SECRET
         ),
+
         "azure_openai_endpoint_configured": bool(
             settings.AZURE_OPENAI_ENDPOINT
         ),
+
         "azure_openai_key_configured": bool(
             settings.AZURE_OPENAI_KEY
         ),
+
         "azure_openai_deployment_configured": bool(
             settings.AZURE_OPENAI_DEPLOYMENT
         ),
+
         "azure_storage_configured": bool(
             settings.AZURE_STORAGE_CONNECTION_STRING
+        ),
+
+        "azure_sql_server_configured": bool(
+            settings.AZURE_SQL_SERVER
+        ),
+
+        "azure_sql_database_configured": bool(
+            settings.AZURE_SQL_DATABASE
         )
     }
 
@@ -66,6 +80,7 @@ def database_health():
             "database": "failed",
             "error": str(ex)
         }
+
 
 @router.get("/blob-test")
 def blob_test():
@@ -104,7 +119,9 @@ def full_health():
     return {
         "application": "ReconSphere AI",
         "status": "running",
+
         "database": database_status,
+
         "database_url_type": (
             "sqlite"
             if settings.DATABASE_URL.startswith(
@@ -112,16 +129,32 @@ def full_health():
             )
             else "azure_sql"
         ),
+
         "database_url_preview": (
             settings.DATABASE_URL.split(":")[0]
             if settings.DATABASE_URL
             else "not_configured"
         ),
+
         "agent_provider": settings.AGENT_PROVIDER,
+
         "storage_configured": bool(
             settings.AZURE_STORAGE_CONNECTION_STRING
         ),
+
         "openai_configured": bool(
             settings.AZURE_OPENAI_ENDPOINT
+        ),
+
+        "azure_sql_server": (
+            settings.AZURE_SQL_SERVER
+            if settings.AZURE_SQL_SERVER
+            else "not_configured"
+        ),
+
+        "azure_sql_database": (
+            settings.AZURE_SQL_DATABASE
+            if settings.AZURE_SQL_DATABASE
+            else "not_configured"
         )
     }
