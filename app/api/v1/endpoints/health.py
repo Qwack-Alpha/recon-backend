@@ -158,3 +158,59 @@ def full_health():
             else "not_configured"
         )
     }
+
+    @router.get("/azure-sql")
+def azure_sql_health():
+
+    try:
+
+        from azure.identity import ManagedIdentityCredential
+        import pyodbc
+
+        credential = ManagedIdentityCredential()
+
+        token = credential.get_token(
+            "https://database.windows.net/.default"
+        )
+
+        conn_str = (
+            "Driver={ODBC Driver 18 for SQL Server};"
+            f"Server=tcp:{settings.AZURE_SQL_SERVER},1433;"
+            f"Database={settings.AZURE_SQL_DATABASE};"
+            "Encrypt=yes;"
+            "TrustServerCertificate=no;"
+        )
+
+        SQL_COPT_SS_ACCESS_TOKEN = 1256
+
+        token_bytes = token.token.encode("utf-16-le")
+
+        conn = pyodbc.connect(
+            conn_str,
+            attrs_before={
+                SQL_COPT_SS_ACCESS_TOKEN:
+                    token_bytes
+            }
+        )
+
+        cursor = conn.cursor()
+
+        cursor.execute(
+            "SELECT DB_NAME()"
+        )
+
+        row = cursor.fetchone()
+
+        conn.close()
+
+        return {
+            "status": "connected",
+            "database": row[0]
+        }
+
+    except Exception as ex:
+
+        return {
+            "status": "failed",
+            "error": str(ex)
+        }
