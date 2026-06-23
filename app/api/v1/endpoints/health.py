@@ -226,3 +226,12 @@ def azure_sql_test():
             "status": "failed",
             "error": str(ex)
         }
+
+@router.get("/generate-hash/{password}")
+def generate_hash(password: str):
+
+    from app.core.security import hash_password
+
+    return {
+        "hash": hash_password(password)
+    }
