@@ -4,7 +4,9 @@ from fastapi import (
     HTTPException
 )
 
-from fastapi.responses import RedirectResponse
+from fastapi.responses import (
+    RedirectResponse
+)
 
 from sqlalchemy.orm import Session
 
@@ -22,6 +24,10 @@ from app.schemas.report_schema import (
 
 from app.services.report_service import (
     ReportService
+)
+
+from app.services.storage_service import (
+    StorageService
 )
 
 router = APIRouter(
@@ -49,7 +55,7 @@ def get_reports(
 def generate_report(
 
     request: ReportRequest,
-    
+
     user=Depends(
         require_role("ADMIN")
     ),
@@ -94,6 +100,13 @@ def download_report(
             detail="Report not found"
         )
 
+    download_url = (
+        StorageService
+        .generate_report_download_url(
+            report.file_name
+        )
+    )
+
     return RedirectResponse(
-        url=report.storage_path
+        url=download_url
     )
