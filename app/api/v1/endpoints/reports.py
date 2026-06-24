@@ -107,6 +107,6 @@ def download_report(
         )
     )
 
-    return RedirectResponse(
-        url=download_url
-    )
+    return {
+        "download_url": download_url
+    }
