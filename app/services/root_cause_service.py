@@ -37,7 +37,26 @@ class RootCauseService:
         )
 
         if existing:
-            return existing
+
+            return {
+                "analysis_id":
+                    existing.analysis_id,
+
+                "reconciliation_id":
+                    existing.reconciliation_id,
+
+                "root_cause":
+                    existing.root_cause,
+
+                "explanation":
+                    existing.explanation,
+
+                "confidence_score":
+                    existing.confidence_score,
+
+                "created_at":
+                    existing.created_at
+            }
 
         reconciliation = (
             RootCauseRepository
@@ -145,4 +164,22 @@ class RootCauseService:
                 "SUCCESS"
         )
 
-        return saved
+        return {
+            "analysis_id":
+                saved.analysis_id,
+
+            "reconciliation_id":
+                saved.reconciliation_id,
+
+            "root_cause":
+                saved.root_cause,
+
+            "explanation":
+                saved.explanation,
+
+            "confidence_score":
+                saved.confidence_score,
+
+            "created_at":
+                saved.created_at
+        }

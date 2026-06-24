@@ -1,5 +1,7 @@
 import time
 
+from fastapi import HTTPException
+
 from app.services.audit_service import (
     AuditService
 )
@@ -35,7 +37,26 @@ class RecommendationService:
         )
 
         if existing:
-            return existing
+
+            return {
+                "recommendation_id":
+                    existing.recommendation_id,
+
+                "reconciliation_id":
+                    existing.reconciliation_id,
+
+                "recommended_action":
+                    existing.recommended_action,
+
+                "priority":
+                    existing.priority,
+
+                "confidence_score":
+                    existing.confidence_score,
+
+                "created_at":
+                    existing.created_at
+            }
 
         reconciliation = (
             RecommendationRepository
@@ -45,6 +66,13 @@ class RecommendationService:
             )
         )
 
+        if not reconciliation:
+
+            raise HTTPException(
+                status_code=404,
+                detail="Reconciliation not found"
+            )
+
         root_cause = (
             RecommendationRepository
             .get_root_cause(
@@ -53,9 +81,14 @@ class RecommendationService:
             )
         )
 
-        if not reconciliation:
-            raise Exception(
-                "Reconciliation not found"
+        if not root_cause:
+
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    "Root Cause Analysis not found. "
+                    "Generate Root Cause first."
+                )
             )
 
         start = time.time()
@@ -128,4 +161,22 @@ class RecommendationService:
                 "SUCCESS"
         )
 
-        return saved
+        return {
+            "recommendation_id":
+                saved.recommendation_id,
+
+            "reconciliation_id":
+                saved.reconciliation_id,
+
+            "recommended_action":
+                saved.recommended_action,
+
+            "priority":
+                saved.priority,
+
+            "confidence_score":
+                saved.confidence_score,
+
+            "created_at":
+                saved.created_at
+        }
