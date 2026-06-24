@@ -30,6 +30,18 @@ class AzureOpenAIRecommendationAgent(
                 "Azure OpenAI configuration missing"
             )
 
+        if not reconciliation:
+
+            raise Exception(
+                "Reconciliation data missing"
+            )
+
+        if not root_cause:
+
+            raise Exception(
+                "Root Cause Analysis not found"
+            )
+
         client = OpenAI(
             base_url=
                 settings.AZURE_OPENAI_ENDPOINT,

@@ -1,5 +1,7 @@
 import time
 
+from fastapi import HTTPException
+
 from app.models.root_cause_analysis import (
     RootCauseAnalysis
 )
@@ -46,8 +48,10 @@ class RootCauseService:
         )
 
         if not reconciliation:
-            raise Exception(
-                "Reconciliation not found"
+
+            raise HTTPException(
+                status_code=404,
+                detail="Reconciliation not found"
             )
 
         left_txn = (
@@ -65,6 +69,16 @@ class RootCauseService:
                 reconciliation.right_source_txn_id
             )
         )
+
+        if not left_txn and not right_txn:
+
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    "No source transactions found "
+                    "for reconciliation."
+                )
+            )
 
         start = time.time()
 
@@ -108,19 +122,27 @@ class RootCauseService:
 
         AuditService.record_agent_execution(
             db=db,
-            reconciliation_id=reconciliation_id,
-            agent_name="RootCauseAgent",
-            status="SUCCESS",
-            duration_seconds=duration
+            reconciliation_id=
+                reconciliation_id,
+            agent_name=
+                "RootCauseAgent",
+            status=
+                "SUCCESS",
+            duration_seconds=
+                duration
         )
 
         AuditService.log(
             db=db,
             user_id=user_id,
-            action="Generated Root Cause",
-            entity_type="RECONCILIATION",
-            entity_id=reconciliation_id,
-            status="SUCCESS"
+            action=
+                "Generated Root Cause",
+            entity_type=
+                "RECONCILIATION",
+            entity_id=
+                reconciliation_id,
+            status=
+                "SUCCESS"
         )
 
         return saved

@@ -31,12 +31,30 @@ class AzureOpenAIRootCauseAgent(
                 "Azure OpenAI configuration missing"
             )
 
+        if not reconciliation:
+
+            raise Exception(
+                "Reconciliation data missing"
+            )
+
         client = OpenAI(
             base_url=
                 settings.AZURE_OPENAI_ENDPOINT,
 
             api_key=
                 settings.AZURE_OPENAI_KEY
+        )
+
+        internal_transaction = (
+            str(left_transaction)
+            if left_transaction
+            else "NOT_FOUND"
+        )
+
+        bank_transaction = (
+            str(right_transaction)
+            if right_transaction
+            else "NOT_FOUND"
         )
 
         prompt = f"""
@@ -61,10 +79,10 @@ Match Status:
 {reconciliation.match_status}
 
 Internal Transaction:
-{left_transaction}
+{internal_transaction}
 
 Bank Transaction:
-{right_transaction}
+{bank_transaction}
 
 Rules:
 

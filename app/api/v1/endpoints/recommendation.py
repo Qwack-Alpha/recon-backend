@@ -1,6 +1,7 @@
 from fastapi import (
     APIRouter,
-    Depends
+    Depends,
+    HTTPException
 )
 
 from sqlalchemy.orm import Session
@@ -37,11 +38,23 @@ def generate_recommendation(
     db: Session = Depends(get_db)
 ):
 
-    return (
-        RecommendationService
-        .generate(
-            db,
-            reconciliation_id,
-            int(user["sub"])
+    try:
+
+        return (
+            RecommendationService
+            .generate(
+                db,
+                reconciliation_id,
+                int(user["sub"])
+            )
         )
-    )
+
+    except HTTPException:
+        raise
+
+    except Exception as ex:
+
+        raise HTTPException(
+            status_code=500,
+            detail=str(ex)
+        )
