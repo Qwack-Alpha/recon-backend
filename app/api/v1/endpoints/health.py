@@ -233,28 +233,21 @@ def generate_hash(password: str):
         "hash": hash_password(password)
     }
 
-from openai import AzureOpenAI
+from openai import OpenAI
 
 @router.get("/openai-test")
 def openai_test():
 
-    client = AzureOpenAI(
-        api_key=settings.AZURE_OPENAI_KEY,
-        api_version="2025-04-01-preview",
-        azure_endpoint=settings.AZURE_OPENAI_ENDPOINT
+    client = OpenAI(
+        base_url=settings.AZURE_OPENAI_ENDPOINT,
+        api_key=settings.AZURE_OPENAI_KEY
     )
 
-    response = client.chat.completions.create(
+    response = client.responses.create(
         model=settings.AZURE_OPENAI_DEPLOYMENT,
-        messages=[
-            {
-                "role": "user",
-                "content": "Say hello"
-            }
-        ]
+        input="Say hello"
     )
 
     return {
-        "result":
-            response.choices[0].message.content
+        "result": str(response.output[0])
     }
