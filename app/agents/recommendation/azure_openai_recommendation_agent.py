@@ -1,6 +1,6 @@
 import json
 
-from openai import AzureOpenAI
+from openai import OpenAI
 
 from app.core.config import (
     settings
@@ -30,15 +30,12 @@ class AzureOpenAIRecommendationAgent(
                 "Azure OpenAI configuration missing"
             )
 
-        client = AzureOpenAI(
+        client = OpenAI(
+            base_url=
+                settings.AZURE_OPENAI_ENDPOINT,
+
             api_key=
-                settings.AZURE_OPENAI_KEY,
-
-            api_version=
-                "2024-02-15-preview",
-
-            azure_endpoint=
-                settings.AZURE_OPENAI_ENDPOINT
+                settings.AZURE_OPENAI_KEY
         )
 
         prompt = f"""
@@ -92,38 +89,15 @@ Required JSON format:
 }}
 """
 
-        response = (
-            client.chat.completions.create(
-                model=
-                    settings
-                    .AZURE_OPENAI_DEPLOYMENT,
+        response = client.responses.create(
+            model=
+                settings.AZURE_OPENAI_DEPLOYMENT,
 
-                temperature=0.2,
-
-                messages=[
-                    {
-                        "role": "system",
-                        "content":
-                            (
-                                "You are a senior "
-                                "financial operations "
-                                "resolution specialist."
-                            )
-                    },
-                    {
-                        "role": "user",
-                        "content":
-                            prompt
-                    }
-                ]
-            )
+            input=prompt
         )
 
         content = (
-            response
-            .choices[0]
-            .message
-            .content
+            response.output_text
         )
 
         try:
