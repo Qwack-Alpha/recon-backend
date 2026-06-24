@@ -108,5 +108,7 @@ def download_report(
     )
 
     return {
+        "report_id": report.report_id,
+        "file_name": report.file_name,
         "download_url": download_url
     }
