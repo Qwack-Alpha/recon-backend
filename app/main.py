@@ -24,6 +24,9 @@ from app.api.ai import router as ai_router
 from app.api.reports import router as reports_router
 from app.api.audit import router as audit_router
 from app.api.settings import router as settings_router
+from app.api.seed_users import (
+    router as seed_users_router
+)
 
 
 @asynccontextmanager
@@ -81,6 +84,7 @@ app.include_router(ai_router)
 app.include_router(reports_router)
 app.include_router(audit_router)
 app.include_router(settings_router)
+app.include_router(seed_users_router)
 
 
 @app.get("/health")
@@ -95,3 +99,4 @@ def health():
         "version": "1.0.0"
 
     }
+
