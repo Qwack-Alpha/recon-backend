@@ -1,9 +1,14 @@
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
-from fastapi.middleware.cors import (
-    CORSMiddleware
-)
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.db.base import Base
+from app.db.database import engine
+
+# IMPORTANT:
+# Import all models so SQLAlchemy registers them
+import app.models
 
 from app.middleware.logging import (
     RequestLoggingMiddleware
@@ -33,6 +38,13 @@ from app.api.seed_users import (
 async def lifespan(
     app: FastAPI
 ):
+    #
+    # Create database tables if they do not exist.
+    # Safe to execute on every startup.
+    #
+    Base.metadata.create_all(
+        bind=engine
+    )
 
     yield
 
@@ -73,6 +85,10 @@ register_exception_handlers(
 )
 
 
+#
+# API Routers
+#
+
 app.include_router(auth_router)
 app.include_router(dashboard_router)
 app.include_router(files_router)
@@ -99,4 +115,3 @@ def health():
         "version": "1.0.0"
 
     }
-
