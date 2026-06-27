@@ -1,122 +1,97 @@
-from fastapi import (
-    FastAPI,
-    Request
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import (
+    CORSMiddleware
 )
 
-from fastapi.responses import (
-    JSONResponse
+from app.middleware.logging import (
+    RequestLoggingMiddleware
 )
 
-from fastapi.exceptions import (
-    RequestValidationError
+from app.exceptions.handlers import (
+    register_exception_handlers
 )
 
-from starlette.exceptions import (
-    HTTPException as StarletteHTTPException
-)
+from app.api.auth import router as auth_router
+from app.api.dashboard import router as dashboard_router
+from app.api.files import router as files_router
+from app.api.transactions import router as transactions_router
+from app.api.reconciliation import router as reconciliation_router
+from app.api.exceptions import router as exceptions_router
+from app.api.cases import router as cases_router
+from app.api.ai import router as ai_router
+from app.api.reports import router as reports_router
+from app.api.audit import router as audit_router
+from app.api.settings import router as settings_router
 
-from app.database.database import (
-    Base,
-    engine
-)
 
-from app.models.users import User
-from app.models.uploaded_files import UploadedFile
-from app.models.source_transactions import SourceTransaction
-from app.models.reconciliation_jobs import ReconciliationJob
-from app.models.reconciliation_results import ReconciliationResult
-from app.models.root_cause_analysis import RootCauseAnalysis
-from app.models.recommendations import Recommendation
-from app.models.exception_actions import ExceptionAction
-from app.models.agent_execution import AgentExecution
-from app.models.audit_logs import AuditLog
-from app.models.reports import Report
+@asynccontextmanager
+async def lifespan(
+    app: FastAPI
+):
 
-from app.api.v1.router import (
-    api_router
-)
+    yield
 
-Base.metadata.create_all(
-    bind=engine
-)
 
 app = FastAPI(
-    title="ReconSphere AI",
+
+    title="ReconAI API",
+
     version="1.0.0",
-    description=
-        "AI Powered Cross Border Payment Reconciliation Platform"
+
+    lifespan=lifespan
+
 )
 
 
-@app.exception_handler(
-    StarletteHTTPException
-)
-async def http_exception_handler(
-    request: Request,
-    exc: StarletteHTTPException
-):
+app.add_middleware(
 
-    return JSONResponse(
-        status_code=exc.status_code,
-        content={
-            "success": False,
-            "message": exc.detail
-        }
-    )
+    CORSMiddleware,
 
+    allow_origins=["*"],
 
-@app.exception_handler(
-    RequestValidationError
-)
-async def validation_exception_handler(
-    request: Request,
-    exc: RequestValidationError
-):
+    allow_credentials=True,
 
-    return JSONResponse(
-        status_code=422,
-        content={
-            "success": False,
-            "message": "Validation failed",
-            "details": exc.errors()
-        }
-    )
+    allow_methods=["*"],
 
+    allow_headers=["*"]
 
-@app.exception_handler(
-    Exception
-)
-async def global_exception_handler(
-    request: Request,
-    exc: Exception
-):
-
-    return JSONResponse(
-        status_code=500,
-        content={
-            "success": False,
-            "message": "Unexpected error occurred",
-            "details": str(exc)
-        }
-    )
-
-
-app.include_router(
-    api_router,
-    prefix="/api/v1"
 )
 
 
-@app.get(
-    "/",
-    tags=["Health"]
+app.add_middleware(
+    RequestLoggingMiddleware
 )
+
+
+register_exception_handlers(
+    app
+)
+
+
+app.include_router(auth_router)
+app.include_router(dashboard_router)
+app.include_router(files_router)
+app.include_router(transactions_router)
+app.include_router(reconciliation_router)
+app.include_router(exceptions_router)
+app.include_router(cases_router)
+app.include_router(ai_router)
+app.include_router(reports_router)
+app.include_router(audit_router)
+app.include_router(settings_router)
+
+
+@app.get("/health")
 def health():
 
     return {
-        "application":
-            "ReconSphere AI",
 
-        "status":
-            "running"
+        "status": "healthy",
+
+        "service": "ReconAI",
+
+        "version": "1.0.0"
+
     }

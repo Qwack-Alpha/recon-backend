@@ -1,51 +1,66 @@
+from sqlalchemy import select
 from sqlalchemy.orm import Session
+from sqlalchemy.orm import selectinload
 
-from app.models.audit_logs import AuditLog
-from app.models.agent_execution import AgentExecution
+from app.models.audit_log import AuditLog
 
 
 class AuditRepository:
 
-    @staticmethod
-    def save_audit(
-        db: Session,
-        audit: AuditLog
-    ):
-        db.add(audit)
-        db.commit()
-        db.refresh(audit)
-        return audit
-
-    @staticmethod
-    def save_execution(
-        db: Session,
-        execution: AgentExecution
-    ):
-        db.add(execution)
-        db.commit()
-        db.refresh(execution)
-        return execution
-
-    @staticmethod
-    def get_audits(
+    def __init__(
+        self,
         db: Session
     ):
-        return (
-            db.query(AuditLog)
+        self.db = db
+
+    def create(
+        self,
+        audit_log: AuditLog
+    ) -> AuditLog:
+
+        self.db.add(
+            audit_log
+        )
+
+        self.db.commit()
+
+        self.db.refresh(
+            audit_log
+        )
+
+        return audit_log
+
+    def get_logs(
+        self
+    ):
+
+        statement = (
+
+            select(AuditLog)
+
+            .options(
+
+                selectinload(
+                    AuditLog.user
+                )
+
+            )
+
             .order_by(
+
                 AuditLog.created_at.desc()
+
             )
-            .all()
+
         )
 
-    @staticmethod
-    def get_executions(
-        db: Session
-    ):
-        return (
-            db.query(AgentExecution)
-            .order_by(
-                AgentExecution.created_at.desc()
-            )
-            .all()
+        return list(
+
+            self.db.scalars(
+
+                statement
+
+            ).all()
+
         )
+

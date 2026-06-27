@@ -1,192 +1,291 @@
+from datetime import UTC
 from datetime import datetime
 
-from app.models.reconciliation_jobs import (
-    ReconciliationJob
+from app.agents.matching.factory import (
+    MatchingAgentFactory,
 )
 
-from app.models.reconciliation_results import (
-    ReconciliationResult
+from app.models.reconciliation_result import (
+    MatchType,
+    ReconciliationResult,
+    ReconciliationStatus,
+)
+
+from app.models.reconciliation_run import (
+    ReconciliationRun,
+    ReconciliationRunStatus,
+)
+
+from app.reconciliation.reconciliation_service import (
+    EnterpriseReconciliationService,
+)
+
+from app.repositories.audit_repository import (
+    AuditRepository,
 )
 
 from app.repositories.reconciliation_repository import (
-    ReconciliationRepository
+    ReconciliationRepository,
+)
+
+from app.services.audit_service import (
+    AuditService,
 )
 
 
 class ReconciliationService:
 
-    @staticmethod
-    def run_reconciliation(
-        db,
-        internal_file_id,
-        bank_file_id
+    def __init__(
+        self,
+        repository: ReconciliationRepository
     ):
 
-        job = ReconciliationJob(
-            status="RUNNING",
-            started_at=datetime.utcnow()
-        )
+        self.repository = repository
 
-        job = (
-            ReconciliationRepository.create_job(
-                db,
-                job
-            )
-        )
+        self.engine = EnterpriseReconciliationService()
 
-        internal_txns = (
-            ReconciliationRepository
-            .get_transactions_by_file(
-                db,
-                internal_file_id
-            )
-        )
+        self.agent = MatchingAgentFactory.create()
 
-        bank_txns = (
-            ReconciliationRepository
-            .get_transactions_by_file(
-                db,
-                bank_file_id
-            )
-        )
+        self.audit = AuditService(
 
-        results = []
+            AuditRepository(
 
-        matched_count = 0
-        exception_count = 0
+                repository.db
 
-        bank_lookup = {
-            (
-                txn.source_reference,
-                txn.currency,
-                txn.transaction_date
-            ): txn
-            for txn in bank_txns
-        }
-
-        processed_bank_ids = set()
-
-        for internal in internal_txns:
-
-            key = (
-                internal.source_reference,
-                internal.currency,
-                internal.transaction_date
             )
 
-            bank = bank_lookup.get(key)
+        )
 
-            if bank:
+    def run(
 
-                processed_bank_ids.add(
-                    bank.source_txn_id
-                )
+        self,
 
-                if float(internal.amount) == float(bank.amount):
+        payment_file_id,
 
-                    status = "MATCHED"
-                    diff = 0
-                    confidence = 100
-                    reason = "Exact match"
+        initiated_by
 
-                    matched_count += 1
+    ):
 
-                else:
+        run = ReconciliationRun(
 
-                    status = "AMOUNT_MISMATCH"
+            initiated_by_id=initiated_by,
 
-                    diff = abs(
-                        float(internal.amount)
-                        - float(bank.amount)
-                    )
+            started_at=datetime.now(UTC),
 
-                    confidence = 95
+            status=ReconciliationRunStatus.RUNNING
 
-                    reason = (
-                        "Amount mismatch"
-                    )
+        )
 
-                    exception_count += 1
+        run = self.repository.create_run(
 
-                result = ReconciliationResult(
-                    job_id=job.job_id,
-                    left_source_txn_id=internal.source_txn_id,
-                    right_source_txn_id=bank.source_txn_id,
-                    match_status=status,
-                    difference_amount=diff,
-                    confidence_score=confidence,
-                    reconciliation_reason=reason
-                )
+            run
 
-                results.append(result)
+        )
+
+        self.audit.log(
+
+            user_id=initiated_by,
+
+            entity_type="ReconciliationRun",
+
+            entity_id=run.id,
+
+            action="START"
+
+        )
+
+        payments = self.repository.get_payment_transactions(
+
+            payment_file_id
+
+        )
+
+        if not payments:
+
+            return run
+
+        bank_transactions = self.repository.get_bank_transactions(
+
+            payments[0].bank_id
+
+        )
+
+        engine_results = self.engine.reconcile(
+
+            payments,
+
+            bank_transactions
+
+        )
+
+        reconciliation_results = []
+
+        matched = 0
+
+        exceptions = 0
+
+        ai_processed = 0
+
+        for result in engine_results:
+
+            if result["status"] == "MATCHED":
+
+                ai = {
+
+                    "decision": "MATCH",
+
+                    "confidence": result["score"],
+
+                    "reason": "Exact rule engine match"
+
+                }
+
+                match_type = MatchType.EXACT
+
+            elif result["status"] == "EXCEPTION":
+
+                ai = {
+
+                    "decision": "EXCEPTION",
+
+                    "confidence": result["score"],
+
+                    "reason": "Rule engine determined low confidence"
+
+                }
+
+                match_type = MatchType.PARTIAL
 
             else:
 
-                exception_count += 1
+                ai_processed += 1
 
-                result = ReconciliationResult(
-                    job_id=job.job_id,
-                    left_source_txn_id=internal.source_txn_id,
-                    right_source_txn_id=None,
-                    match_status="MISSING_IN_BANK",
-                    difference_amount=0,
-                    confidence_score=100,
-                    reconciliation_reason="No matching bank transaction"
+                ai = self.agent.validate(
+
+                    result["payment"],
+
+                    result["bank"],
+
+                    result["score"]
+
                 )
 
-                results.append(result)
+                match_type = MatchType.AI
 
-        for bank in bank_txns:
+            status = (
 
-            if (
-                bank.source_txn_id
-                not in processed_bank_ids
-            ):
+                ReconciliationStatus.MATCHED
 
-                exception_count += 1
+                if ai["decision"] == "MATCH"
 
-                result = ReconciliationResult(
-                    job_id=job.job_id,
-                    left_source_txn_id=None,
-                    right_source_txn_id=bank.source_txn_id,
-                    match_status="MISSING_IN_INTERNAL",
-                    difference_amount=0,
-                    confidence_score=100,
-                    reconciliation_reason="No matching internal transaction"
+                else ReconciliationStatus.EXCEPTION
+
+            )
+
+            if status == ReconciliationStatus.MATCHED:
+
+                matched += 1
+
+            else:
+
+                exceptions += 1
+
+            reconciliation_results.append(
+
+                ReconciliationResult(
+
+                    run_id=run.id,
+
+                    payment_transaction_id=result["payment"].id,
+
+                    bank_transaction_id=(
+
+                        result["bank"].id
+
+                        if result["bank"]
+
+                        else None
+
+                    ),
+
+                    match_type=match_type,
+
+                    confidence_score=ai["confidence"],
+
+                    matched_by="ReconAI",
+
+                    matched_at=datetime.now(UTC),
+
+                    reconciliation_status=status
+
                 )
 
-                results.append(result)
+            )
 
-        ReconciliationRepository.save_results(
-            db,
-            results
+        self.repository.save_results(
+
+            reconciliation_results
+
         )
 
-        job.records_processed = (
-            len(internal_txns)
-            + len(bank_txns)
+        run.completed_at = datetime.now(
+
+            UTC
+
         )
 
-        job.matched_count = matched_count
+        run.total_transactions = len(
 
-        job.exception_count = (
-            exception_count
+            payments
+
         )
 
-        job.completed_at = (
-            datetime.utcnow()
+        run.matched = matched
+
+        run.unmatched = len(payments) - matched
+
+        run.exceptions = exceptions
+
+        run.ai_processed = ai_processed
+
+        run.status = ReconciliationRunStatus.COMPLETED
+
+        self.repository.update_run(
+
+            run
+
         )
 
-        job.status = "COMPLETED"
+        self.audit.log(
 
-        ReconciliationRepository.update_job(
-            db,
-            job
+            user_id=initiated_by,
+
+            entity_type="ReconciliationRun",
+
+            entity_id=run.id,
+
+            action="COMPLETED",
+
+            new_value={
+
+                "matched": matched,
+
+                "exceptions": exceptions,
+
+                "total": len(payments),
+
+                "ai_processed": ai_processed
+
+            }
+
         )
 
-        return {
-            "job_id": job.job_id,
-            "status": job.status,
-            "matched": matched_count,
-            "exceptions": exception_count
-        }
+        return run
+
+    def results(
+
+        self
+
+    ):
+
+        return self.repository.get_results()

@@ -6,8 +6,6 @@ from pydantic_settings import (
 
 class Settings(BaseSettings):
 
-    DATABASE_URL: str
-
     JWT_SECRET: str
     JWT_ALGORITHM: str
     ACCESS_TOKEN_EXPIRE_MINUTES: int
@@ -18,8 +16,8 @@ class Settings(BaseSettings):
 
     AZURE_STORAGE_CONNECTION_STRING: str = ""
 
-    AZURE_SQL_SERVER: str = ""
-    AZURE_SQL_DATABASE: str = ""
+    AZURE_SQL_SERVER: str
+    AZURE_SQL_DATABASE: str
 
     model_config = SettingsConfigDict(
         env_file=".env",

@@ -1,4 +1,5 @@
-from abc import ABC, abstractmethod
+from abc import ABC
+from abc import abstractmethod
 
 
 class RecommendationAgent(ABC):
@@ -6,7 +7,6 @@ class RecommendationAgent(ABC):
     @abstractmethod
     def recommend(
         self,
-        reconciliation,
-        root_cause
+        investigation_case
     ):
         pass

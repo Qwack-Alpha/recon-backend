@@ -1,113 +1,76 @@
+from uuid import UUID
+
+from sqlalchemy import select
 from sqlalchemy.orm import Session
+from sqlalchemy.orm import selectinload
 
-from app.models.reconciliation_results import (
-    ReconciliationResult
-)
-
-from app.models.source_transactions import (
-    SourceTransaction
-)
-
-from app.models.root_cause_analysis import (
-    RootCauseAnalysis
-)
-
-from app.models.recommendations import (
-    Recommendation
-)
-
-from app.models.exception_actions import (
-    ExceptionAction
-)
+from app.models.exception import Exception
+from app.models.reconciliation_result import ReconciliationResult
 
 
 class ExceptionRepository:
 
-    @staticmethod
-    def get_exceptions(
+    def __init__(
+        self,
         db: Session
     ):
-        return (
-            db.query(
-                ReconciliationResult
+        self.db = db
+
+    def get_all(
+        self
+    ) -> list[Exception]:
+
+        statement = (
+            select(Exception)
+            .options(
+                selectinload(
+                    Exception.reconciliation_result
+                ).selectinload(
+                    ReconciliationResult.payment_transaction
+                )
             )
-            .filter(
-                ReconciliationResult.match_status
-                != "MATCHED"
+            .order_by(
+                Exception.detected_at.desc()
             )
-            .all()
         )
 
-    @staticmethod
-    def get_exception_detail(
-        db: Session,
-        reconciliation_id: int
-    ):
-        return (
-            db.query(
-                ReconciliationResult
-            )
-            .filter(
-                ReconciliationResult.reconciliation_id
-                == reconciliation_id
-            )
-            .first()
+        return list(
+            self.db.scalars(
+                statement
+            ).all()
         )
 
-    @staticmethod
-    def get_transaction(
-        db: Session,
-        txn_id: int
-    ):
-        return (
-            db.query(
-                SourceTransaction
+    def get_by_id(
+        self,
+        exception_id: UUID
+    ) -> Exception | None:
+
+        statement = (
+            select(Exception)
+            .options(
+                selectinload(
+                    Exception.reconciliation_result
+                ).selectinload(
+                    ReconciliationResult.payment_transaction
+                )
             )
-            .filter(
-                SourceTransaction.source_txn_id
-                == txn_id
+            .where(
+                Exception.id == exception_id
             )
-            .first()
         )
 
-    @staticmethod
-    def get_root_cause(
-        db: Session,
-        reconciliation_id: int
-    ):
-        return (
-            db.query(
-                RootCauseAnalysis
-            )
-            .filter(
-                RootCauseAnalysis.reconciliation_id
-                == reconciliation_id
-            )
-            .first()
+        return self.db.scalar(
+            statement
         )
 
-    @staticmethod
-    def get_recommendation(
-        db: Session,
-        reconciliation_id: int
-    ):
-        return (
-            db.query(
-                Recommendation
-            )
-            .filter(
-                Recommendation.reconciliation_id
-                == reconciliation_id
-            )
-            .first()
+    def update(
+        self,
+        exception: Exception
+    ) -> Exception:
+
+        self.db.commit()
+        self.db.refresh(
+            exception
         )
 
-    @staticmethod
-    def save_action(
-        db: Session,
-        action: ExceptionAction
-    ):
-        db.add(action)
-        db.commit()
-        db.refresh(action)
-        return action
+        return exception

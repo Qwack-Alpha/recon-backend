@@ -1,63 +1,108 @@
-from app.models.audit_logs import AuditLog
-from app.models.agent_execution import AgentExecution
+from app.models.audit_log import AuditLog
 
 from app.repositories.audit_repository import (
-    AuditRepository
+    AuditRepository,
+)
+
+from app.schemas.audit import (
+    AuditLogItem,
+    AuditLogResponse,
 )
 
 
 class AuditService:
 
-    @staticmethod
+    def __init__(
+        self,
+        repository: AuditRepository
+    ):
+        self.repository = repository
+
+
     def log(
-        db,
-        action,
-        entity_type,
-        entity_id,
-        status="SUCCESS",
-        user_id=None
+
+        self,
+
+        user_id,
+
+        entity_type: str,
+
+        entity_id: str,
+
+        action: str,
+
+        old_value=None,
+
+        new_value=None,
+
+        ip_address=None
+
     ):
 
         audit = AuditLog(
+
             user_id=user_id,
-            action=action,
+
             entity_type=entity_type,
+
             entity_id=str(entity_id),
-            status=status
+
+            action=action,
+
+            old_value=old_value,
+
+            new_value=new_value,
+
+            ip_address=ip_address
+
         )
 
-        return AuditRepository.save_audit(
-            db,
+        return self.repository.create(
             audit
         )
 
-    @staticmethod
-    def record_agent_execution(
-        db,
-        reconciliation_id,
-        agent_name,
-        status,
-        duration_seconds
+
+    def get_logs(
+        self
     ):
 
-        execution = AgentExecution(
-            reconciliation_id=
-                reconciliation_id,
+        logs = self.repository.get_logs()
 
-            agent_name=
-                agent_name,
+        return AuditLogResponse(
 
-            status=
-                status,
+            total_records=len(logs),
 
-            duration_seconds=
-                duration_seconds
+            logs=[
+
+                AuditLogItem(
+
+                    timestamp=log.created_at,
+
+                    user=(
+
+                        f"{log.user.first_name} {log.user.last_name}"
+
+                        if log.user
+
+                        else "System"
+
+                    ),
+
+                    action=log.action,
+
+                    entity=log.entity_type,
+
+                    entity_id=log.entity_id,
+
+                    ip_address=log.ip_address,
+
+                    details=f"{log.entity_type} {log.action}"
+
+                )
+
+                for log in logs
+
+            ]
+
         )
 
-        return (
-            AuditRepository
-            .save_execution(
-                db,
-                execution
-            )
-        )

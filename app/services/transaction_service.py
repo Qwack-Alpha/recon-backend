@@ -1,131 +1,58 @@
-import math
+from fastapi import HTTPException
+from starlette.status import HTTP_404_NOT_FOUND
 
-from app.repositories.transaction_query_repository import (
-    TransactionQueryRepository
+from app.mappers.transaction_mapper import (
+    TransactionMapper
+)
+
+from app.repositories.transaction_repository import (
+    TransactionRepository
 )
 
 
 class TransactionService:
 
-    @staticmethod
+    def __init__(
+        self,
+        repository: TransactionRepository
+    ):
+        self.repository = repository
+
     def get_transactions(
-        db,
-        page,
-        size,
-        search,
-        match_status,
-        source_system,
-        currency,
-        date_from,
-        date_to
+        self
     ):
 
-        rows, total = (
-            TransactionQueryRepository
-            .search_transactions(
-                db,
-                page,
-                size,
-                search,
-                match_status,
-                source_system,
-                currency,
-                date_from,
-                date_to
+        transactions = self.repository.get_transactions()
+
+        return [
+
+            TransactionMapper.to_summary(
+                transaction
             )
-        )
 
-        content = []
+            for transaction in transactions
 
-        for result, txn in rows:
+        ]
 
-            content.append({
-                "reconciliationId":
-                    result.reconciliation_id,
-
-                "referenceNumber":
-                    txn.source_reference,
-
-                "sourceSystem":
-                    txn.source_system,
-
-                "amount":
-                    float(txn.amount),
-
-                "currency":
-                    txn.currency,
-
-                "matchStatus":
-                    result.match_status,
-
-                "differenceAmount":
-                    float(
-                        result.difference_amount
-                        or 0
-                    ),
-
-                "confidenceScore":
-                    result.confidence_score
-            })
-
-        return {
-            "content": content,
-            "page": page,
-            "size": size,
-            "totalElements": total,
-            "totalPages":
-                math.ceil(total / size)
-                if total > 0
-                else 0
-        }
-
-    @staticmethod
-    def get_transaction_detail(
-        db,
-        reconciliation_id
+    def get_transaction(
+        self,
+        transaction_id
     ):
 
-        row = (
-            TransactionQueryRepository
-            .get_transaction_detail(
-                db,
-                reconciliation_id
-            )
+        transaction = self.repository.get_transaction(
+            transaction_id
         )
 
-        if not row:
-            return None
+        if transaction is None:
 
-        result, txn = row
+            raise HTTPException(
 
-        return {
-            "reconciliationId":
-                result.reconciliation_id,
+                status_code=HTTP_404_NOT_FOUND,
 
-            "referenceNumber":
-                txn.source_reference,
+                detail="Transaction not found."
 
-            "sourceSystem":
-                txn.source_system,
+            )
 
-            "amount":
-                float(txn.amount),
-
-            "currency":
-                txn.currency,
-
-            "matchStatus":
-                result.match_status,
-
-            "differenceAmount":
-                float(
-                    result.difference_amount
-                    or 0
-                ),
-
-            "confidenceScore":
-                result.confidence_score,
-
-            "reconciliationReason":
-                result.reconciliation_reason
-        }
+        return TransactionMapper.to_detail(
+            transaction
+        )

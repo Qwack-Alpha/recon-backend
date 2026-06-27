@@ -1,142 +1,149 @@
-from io import BytesIO
+import uuid
 
-import pandas as pd
+from app.models.payment_file import (
+    PaymentFile,
+    ProcessingStatus,
+)
 
-from sqlalchemy.orm import Session
+from app.parser.payment_parser import (
+    PaymentParser,
+)
 
-from app.models.uploaded_files import UploadedFile
-from app.models.source_transactions import SourceTransaction
+from app.repositories.audit_repository import (
+    AuditRepository,
+)
 
 from app.repositories.file_repository import (
-    FileRepository
+    FileRepository,
 )
 
-from app.repositories.transaction_repository import (
-    TransactionRepository
+from app.services.audit_service import (
+    AuditService,
 )
 
-from app.services.storage_service import (
-    StorageService
+from app.storage.azure_blob_storage import (
+    AzureBlobStorage,
 )
 
 
 class FileService:
 
-    REQUIRED_COLUMNS = [
-        "reference_number",
-        "transaction_date",
-        "currency",
-        "amount",
-        "counterparty",
-        "description"
-    ]
-
-    @staticmethod
-    def upload_file(
-        db: Session,
-        uploaded_by: int,
-        source_type: str,
-        file
+    def __init__(
+        self,
+        repository: FileRepository
     ):
 
-        file_bytes = file.file.read()
+        self.repository = repository
 
-        storage_result = (
-            StorageService.upload_file(
-                file_bytes=file_bytes,
-                file_name=file.filename
+        self.storage = AzureBlobStorage()
+
+        self.parser = PaymentParser()
+
+        self.audit = AuditService(
+
+            AuditRepository(
+
+                repository.db
+
             )
+
         )
 
-        storage_path = (
-            storage_result["storage_path"]
+    async def upload(
+
+        self,
+
+        file,
+
+        bank_id,
+
+        user_id
+
+    ):
+
+        blob_name = (
+
+            f"{uuid.uuid4()}_{file.filename}"
+
         )
 
-        if file.filename.endswith(".csv"):
+        blob_url = self.storage.upload(
 
-            df = pd.read_csv(
-                BytesIO(file_bytes)
-            )
+            blob_name,
 
-        elif file.filename.endswith(".xlsx"):
+            await file.read()
 
-            df = pd.read_excel(
-                BytesIO(file_bytes)
-            )
-
-        else:
-
-            raise Exception(
-                "Unsupported file type"
-            )
-
-        missing_columns = [
-            c
-            for c in FileService.REQUIRED_COLUMNS
-            if c not in df.columns
-        ]
-
-        if missing_columns:
-
-            raise Exception(
-                f"Missing columns: {missing_columns}"
-            )
-
-        df["transaction_date"] = pd.to_datetime(
-            df["transaction_date"]
         )
 
-        uploaded_file = UploadedFile(
-            file_name=file.filename,
-            source_type=source_type,
-            storage_path=storage_path,
-            status="SUCCESS",
-            uploaded_by=uploaded_by,
-            records_uploaded=len(df)
+        await file.seek(0)
+
+        dataframe = await self.parser.parse(
+
+            file
+
         )
 
-        uploaded_file = (
-            FileRepository.save(
-                db,
-                uploaded_file
-            )
+        payment_file = PaymentFile(
+
+            bank_id=bank_id,
+
+            file_name=blob_name,
+
+            original_name=file.filename,
+
+            blob_url=blob_url,
+
+            file_type=file.filename.split(".")[-1],
+
+            checksum=str(uuid.uuid4()),
+
+            uploaded_by_id=user_id,
+
+            processing_status=ProcessingStatus.UPLOADED,
+
+            total_records=len(dataframe),
+
+            valid_records=len(dataframe),
+
+            invalid_records=0
+
         )
 
-        transactions = []
+        payment_file = self.repository.create(
 
-        for _, row in df.iterrows():
+            payment_file
 
-            txn = SourceTransaction(
-                file_id=uploaded_file.file_id,
-                source_system=source_type,
-                source_reference=row[
-                    "reference_number"
-                ],
-                transaction_date=row[
-                    "transaction_date"
-                ].date(),
-                currency=row[
-                    "currency"
-                ],
-                amount=row[
-                    "amount"
-                ],
-                counterparty=row[
-                    "counterparty"
-                ],
-                description=row[
-                    "description"
-                ],
-                status="UPLOADED"
-            )
-
-            transactions.append(
-                txn
-            )
-
-        TransactionRepository.save_all(
-            db,
-            transactions
         )
 
-        return uploaded_file
+        self.audit.log(
+
+            user_id=user_id,
+
+            entity_type="PaymentFile",
+
+            entity_id=payment_file.id,
+
+            action="UPLOAD",
+
+            new_value={
+
+                "file_name": payment_file.original_name,
+
+                "records": payment_file.total_records,
+
+                "bank_id": str(bank_id)
+
+            }
+
+        )
+
+        return payment_file
+
+    def history(
+
+        self
+
+    ):
+
+        return self.repository.get_all()
+

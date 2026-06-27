@@ -5,74 +5,33 @@ from app.repositories.dashboard_repository import (
 
 class DashboardService:
 
-    @staticmethod
-    def get_summary(
-        db
+    def __init__(
+        self,
+        repository: DashboardRepository
     ):
-        total = (
-            DashboardRepository
-            .get_total_records(db)
-        )
 
-        matched = (
-            DashboardRepository
-            .get_matched_count(db)
-        )
+        self.repository = repository
 
-        exceptions = (
-            DashboardRepository
-            .get_exception_count(db)
-        )
-
-        success_rate = 0
-
-        if total > 0:
-            success_rate = round(
-                (matched / total) * 100,
-                2
-            )
-
-        return {
-            "totalRecords": total,
-            "matched": matched,
-            "exceptions": exceptions,
-            "autoResolved": 0,
-            "pendingReview": exceptions,
-            "successRate": success_rate
-        }
-
-    @staticmethod
-    def get_exception_breakdown(
-        db
+    def summary(
+        self
     ):
-        rows = (
-            DashboardRepository
-            .get_exception_breakdown(db)
-        )
 
-        return [
-            {
-                "reason": row[0],
-                "count": row[1]
-            }
-            for row in rows
-        ]
+        return self.repository.summary()
 
-    @staticmethod
-    def get_trends(
-        db
+    def recent_runs(
+        self
     ):
-        rows = (
-            DashboardRepository
-            .get_daily_trends(db)
-        )
 
-        return {
-            "daily": [
-                {
-                    "date": str(row[0]),
-                    "count": row[1]
-                }
-                for row in rows
-            ]
-        }
+        return self.repository.recent_runs()
+
+    def bank_summary(
+        self
+    ):
+
+        return self.repository.banks()
+
+    def exception_chart(
+        self
+    ):
+
+        return self.repository.exception_chart()

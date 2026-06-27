@@ -1,151 +1,202 @@
-from app.models.exception_actions import (
-    ExceptionAction
+from datetime import UTC
+from datetime import datetime
+
+from fastapi import HTTPException
+from starlette.status import HTTP_404_NOT_FOUND
+
+from app.mappers.exception_mapper import (
+    ExceptionMapper,
+)
+
+from app.models.exception import (
+    ExceptionStatus,
+)
+
+from app.repositories.audit_repository import (
+    AuditRepository,
 )
 
 from app.repositories.exception_repository import (
-    ExceptionRepository
+    ExceptionRepository,
+)
+
+from app.services.audit_service import (
+    AuditService,
 )
 
 
 class ExceptionService:
 
-    @staticmethod
-    def get_exceptions(
-        db
+    def __init__(
+        self,
+        repository: ExceptionRepository
     ):
-        rows = (
-            ExceptionRepository
-            .get_exceptions(db)
+
+        self.repository = repository
+
+        self.audit = AuditService(
+
+            AuditRepository(
+
+                repository.db
+
+            )
+
         )
+
+    def get_all(
+        self
+    ):
 
         return [
-            {
-                "reconciliationId":
-                    row.reconciliation_id,
 
-                "matchStatus":
-                    row.match_status,
+            ExceptionMapper.to_summary(
 
-                "differenceAmount":
-                    float(
-                        row.difference_amount
-                        or 0
-                    ),
+                exception
 
-                "confidenceScore":
-                    row.confidence_score
-            }
-            for row in rows
+            )
+
+            for exception in
+
+            self.repository.get_all()
+
         ]
 
-    @staticmethod
-    def get_exception_detail(
-        db,
-        reconciliation_id
+    def assign(
+
+        self,
+
+        exception_id,
+
+        user_id
+
     ):
 
-        reconciliation = (
-            ExceptionRepository
-            .get_exception_detail(
-                db,
-                reconciliation_id
-            )
+        exception = self.repository.get_by_id(
+
+            exception_id
+
         )
 
-        if not reconciliation:
-            return None
+        if exception is None:
 
-        left_txn = None
-        right_txn = None
+            raise HTTPException(
 
-        if reconciliation.left_source_txn_id:
-            left_txn = (
-                ExceptionRepository
-                .get_transaction(
-                    db,
-                    reconciliation.left_source_txn_id
-                )
+                status_code=HTTP_404_NOT_FOUND,
+
+                detail="Exception not found."
+
             )
 
-        if reconciliation.right_source_txn_id:
-            right_txn = (
-                ExceptionRepository
-                .get_transaction(
-                    db,
-                    reconciliation.right_source_txn_id
-                )
-            )
+        old_value = {
 
-        root_cause = (
-            ExceptionRepository
-            .get_root_cause(
-                db,
-                reconciliation_id
-            )
-        )
+            "assigned_to": exception.assigned_to
 
-        recommendation = (
-            ExceptionRepository
-            .get_recommendation(
-                db,
-                reconciliation_id
-            )
-        )
-
-        return {
-            "reconciliation": {
-                "reconciliationId":
-                    reconciliation.reconciliation_id,
-
-                "matchStatus":
-                    reconciliation.match_status,
-
-                "differenceAmount":
-                    float(
-                        reconciliation.difference_amount
-                        or 0
-                    ),
-
-                "confidenceScore":
-                    reconciliation.confidence_score
-            },
-
-            "leftTransaction":
-                left_txn,
-
-            "rightTransaction":
-                right_txn,
-
-            "rootCause":
-                root_cause,
-
-            "recommendation":
-                recommendation
         }
 
-    @staticmethod
-    def take_action(
-        db,
-        reconciliation_id,
-        action,
-        comments
+        exception.assigned_to = str(
+
+            user_id
+
+        )
+
+        updated = self.repository.update(
+
+            exception
+
+        )
+
+        self.audit.log(
+
+            user_id=user_id,
+
+            entity_type="Exception",
+
+            entity_id=exception.id,
+
+            action="ASSIGN",
+
+            old_value=old_value,
+
+            new_value={
+
+                "assigned_to": exception.assigned_to
+
+            }
+
+        )
+
+        return updated
+
+    def update_status(
+
+        self,
+
+        exception_id,
+
+        resolution_notes
+
     ):
 
-        entity = ExceptionAction(
-            reconciliation_id=
-                reconciliation_id,
+        exception = self.repository.get_by_id(
 
-            action_type=action,
+            exception_id
 
-            comments=comments
         )
 
-        ExceptionRepository.save_action(
-            db,
-            entity
-        )
+        if exception is None:
 
-        return {
-            "success": True,
-            "status": "UPDATED"
+            raise HTTPException(
+
+                status_code=HTTP_404_NOT_FOUND,
+
+                detail="Exception not found."
+
+            )
+
+        old_value = {
+
+            "status": exception.status.value
+
         }
+
+        exception.status = ExceptionStatus.RESOLVED
+
+        exception.resolution_notes = resolution_notes
+
+        exception.resolved_at = datetime.now(
+
+            UTC
+
+        )
+
+        updated = self.repository.update(
+
+            exception
+
+        )
+
+        self.audit.log(
+
+            user_id=exception.assigned_to,
+
+            entity_type="Exception",
+
+            entity_id=exception.id,
+
+            action="RESOLVE",
+
+            old_value=old_value,
+
+            new_value={
+
+                "status": exception.status.value,
+
+                "resolution_notes": resolution_notes
+
+            }
+
+        )
+
+        return updated
+

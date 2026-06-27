@@ -1,84 +1,207 @@
 from sqlalchemy import func
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models.reconciliation_results import (
-    ReconciliationResult
-)
+from app.models.bank import Bank
+from app.models.exception import Exception
+from app.models.payment_transaction import PaymentTransaction
+from app.models.reconciliation_run import ReconciliationRun
 
 
 class DashboardRepository:
 
-    @staticmethod
-    def get_total_records(
+    def __init__(
+        self,
         db: Session
     ):
-        return (
-            db.query(
-                ReconciliationResult
-            )
-            .count()
-        )
+        self.db = db
 
-    @staticmethod
-    def get_matched_count(
-        db: Session
+    def summary(
+        self
     ):
-        return (
-            db.query(
-                ReconciliationResult
-            )
-            .filter(
-                ReconciliationResult.match_status
-                == "MATCHED"
-            )
-            .count()
-        )
 
-    @staticmethod
-    def get_exception_count(
-        db: Session
-    ):
-        return (
-            db.query(
-                ReconciliationResult
-            )
-            .filter(
-                ReconciliationResult.match_status
-                != "MATCHED"
-            )
-            .count()
-        )
+        return {
 
-    @staticmethod
-    def get_exception_breakdown(
-        db: Session
-    ):
-        return (
-            db.query(
-                ReconciliationResult.match_status,
-                func.count()
-            )
-            .group_by(
-                ReconciliationResult.match_status
-            )
-            .all()
-        )
+            "total_transactions":
 
-    @staticmethod
-    def get_daily_trends(
-        db: Session
+                self.db.scalar(
+
+                    select(
+
+                        func.count(
+                            PaymentTransaction.id
+                        )
+
+                    )
+
+                ) or 0,
+
+            "exceptions":
+
+                self.db.scalar(
+
+                    select(
+
+                        func.count(
+                            Exception.id
+                        )
+
+                    )
+
+                ) or 0,
+
+            "banks":
+
+                self.db.scalar(
+
+                    select(
+
+                        func.count(
+                            Bank.id
+                        )
+
+                    )
+
+                ) or 0,
+
+            "runs":
+
+                self.db.scalar(
+
+                    select(
+
+                        func.count(
+                            ReconciliationRun.id
+                        )
+
+                    )
+
+                ) or 0
+
+        }
+
+    def recent_runs(
+        self
     ):
-        return (
-            db.query(
-                func.date(
-                    ReconciliationResult.reconciled_at
-                ),
-                func.count()
-            )
-            .group_by(
-                func.date(
-                    ReconciliationResult.reconciled_at
+
+        return list(
+
+            self.db.scalars(
+
+                select(
+                    ReconciliationRun
                 )
-            )
-            .all()
+
+                .order_by(
+
+                    ReconciliationRun.started_at.desc()
+
+                )
+
+                .limit(10)
+
+            ).all()
+
         )
+
+    def banks(
+        self
+    ):
+
+        return list(
+
+            self.db.scalars(
+
+                select(Bank)
+
+            ).all()
+
+        )
+
+    def exception_chart(
+        self
+    ):
+
+        return {
+
+            "critical":
+
+                self.db.scalar(
+
+                    select(
+
+                        func.count(
+                            Exception.id
+                        )
+
+                    )
+
+                    .where(
+
+                        Exception.severity == "CRITICAL"
+
+                    )
+
+                ) or 0,
+
+            "high":
+
+                self.db.scalar(
+
+                    select(
+
+                        func.count(
+                            Exception.id
+                        )
+
+                    )
+
+                    .where(
+
+                        Exception.severity == "HIGH"
+
+                    )
+
+                ) or 0,
+
+            "medium":
+
+                self.db.scalar(
+
+                    select(
+
+                        func.count(
+                            Exception.id
+                        )
+
+                    )
+
+                    .where(
+
+                        Exception.severity == "MEDIUM"
+
+                    )
+
+                ) or 0,
+
+            "low":
+
+                self.db.scalar(
+
+                    select(
+
+                        func.count(
+                            Exception.id
+                        )
+
+                    )
+
+                    .where(
+
+                        Exception.severity == "LOW"
+
+                    )
+
+                ) or 0
+
+        }

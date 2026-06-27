@@ -1,52 +1,140 @@
-from sqlalchemy.orm import Session
+from uuid import UUID
 
-from app.core.security import (
-    verify_password,
-    create_access_token
+from fastapi import HTTPException
+from starlette.status import HTTP_401_UNAUTHORIZED
+
+from app.repositories.auth_repository import (
+    AuthRepository,
 )
 
-from app.repositories.user_repository import (
-    UserRepository
+from app.repositories.audit_repository import (
+    AuditRepository,
+)
+
+from app.schemas.auth import (
+    LoginRequest,
+)
+
+from app.services.audit_service import (
+    AuditService,
+)
+
+from app.utils.jwt import (
+    create_access_token,
+    create_refresh_token,
+)
+
+from app.utils.password import (
+    verify_password,
 )
 
 
 class AuthService:
 
-    @staticmethod
-    def login(
-        db: Session,
-        email: str,
-        password: str
+    def __init__(
+        self,
+        repository: AuthRepository
     ):
-        user = UserRepository.get_by_email(
-            db,
-            email
+
+        self.repository = repository
+
+        self.audit = AuditService(
+
+            AuditRepository(
+
+                repository.db
+
+            )
+
         )
 
-        if not user:
-            return None
+    def login(
+        self,
+        request: LoginRequest
+    ):
 
-        if not verify_password(
-            password,
-            user.password_hash
+        user = self.repository.get_by_email(
+
+            request.email
+
+        )
+
+        if (
+
+            user is None
+
+            or
+
+            not verify_password(
+
+                request.password,
+
+                user.password_hash
+
+            )
+
         ):
-            return None
 
-        token = create_access_token(
-            {
-                "sub": str(user.user_id),
-                "email": user.email,
-                "role": user.role
-            }
+            raise HTTPException(
+
+                status_code=HTTP_401_UNAUTHORIZED,
+
+                detail="Invalid email or password."
+
+            )
+
+        self.repository.update_last_login(
+
+            user
+
+        )
+
+        self.audit.log(
+
+            user_id=user.id,
+
+            entity_type="User",
+
+            entity_id=user.id,
+
+            action="LOGIN"
+
         )
 
         return {
-            "access_token": token,
-            "token_type": "bearer",
-            "user": {
-                "user_id": user.user_id,
-                "name": user.name,
-                "email": user.email,
-                "role": user.role
-            }
+
+            "access_token": create_access_token(
+                user
+            ),
+
+            "refresh_token": create_refresh_token(
+                user
+            ),
+
+            "token_type": "Bearer"
+
         }
+
+    def current_user(
+        self,
+        user_id: UUID
+    ):
+
+        user = self.repository.get_by_id(
+
+            user_id
+
+        )
+
+        if user is None:
+
+            raise HTTPException(
+
+                status_code=HTTP_401_UNAUTHORIZED,
+
+                detail="User not found."
+
+            )
+
+        return user
+
