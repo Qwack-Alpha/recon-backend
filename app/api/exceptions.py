@@ -52,7 +52,7 @@ router = APIRouter(
 def get_exceptions(
 
     current_user=Depends(
-        Depends(require_exception_access)
+        require_exception_access
     ),
 
     db: Session = Depends(
