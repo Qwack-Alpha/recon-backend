@@ -48,7 +48,7 @@ router = APIRouter(
 def get_exceptions(
 
     current_user=Depends(
-        require_auditor
+        require_auditor, require_ops
     ),
 
     db: Session = Depends(
