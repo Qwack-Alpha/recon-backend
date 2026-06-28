@@ -153,3 +153,13 @@ require_viewer = require_roles(
 
 )
 
+require_exception_access = require_roles(
+
+    UserRole.ADMIN,
+
+    UserRole.OPS,
+
+    UserRole.AUDITOR
+
+)
+

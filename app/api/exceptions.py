@@ -6,6 +6,10 @@ from fastapi import Depends
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import (
+    require_exception_access,
+)
+
+from app.core.dependencies import (
     require_auditor,
     require_ops,
 )
@@ -48,7 +52,7 @@ router = APIRouter(
 def get_exceptions(
 
     current_user=Depends(
-        require_auditor, require_ops
+        Depends(require_exception_access)
     ),
 
     db: Session = Depends(
