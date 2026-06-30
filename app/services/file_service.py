@@ -1,118 +1,238 @@
-from uuid import UUID
+import uuid
 
-from fastapi import APIRouter
-from fastapi import Depends
-from fastapi import File
-from fastapi import Form
-from fastapi import UploadFile
+import pandas as pd
 
-from sqlalchemy.orm import Session
-
-from app.core.dependencies import (
-    require_ops,
-    require_viewer,
+from app.models.bank_transaction import (
+    BankTransaction,
 )
 
-from app.db.session import (
-    get_db,
+from app.models.payment_file import (
+    PaymentFile,
+    ProcessingStatus,
+)
+
+from app.models.payment_transaction import (
+    PaymentStatus,
+    PaymentTransaction,
+)
+
+from app.models.transaction_leg import (
+    LegStage,
+    LegStatus,
+    TransactionLeg,
+)
+
+from app.parser.normalizer import (
+    Normalizer,
+)
+
+from app.repositories.audit_repository import (
+    AuditRepository,
 )
 
 from app.repositories.file_repository import (
     FileRepository,
 )
 
-from app.schemas.file import (
-    PaymentFileResponse,
+from app.services.audit_service import (
+    AuditService,
 )
 
-from app.services.file_service import (
-    FileService,
-)
-
-
-router = APIRouter(
-
-    prefix="/files",
-
-    tags=["Upload"]
-
+from app.storage.azure_blob_storage import (
+    AzureBlobStorage,
 )
 
 
-@router.post(
+class FileService:
 
-    "/upload-batch"
+    def __init__(
+        self,
+        repository: FileRepository
+    ):
 
-)
-async def upload_batch(
+        self.repository = repository
 
-    bank_id: UUID = Form(...),
+        self.storage = AzureBlobStorage()
 
-    payment: UploadFile | None = File(None),
+        self.audit = AuditService(
 
-    bank: UploadFile | None = File(None),
+            AuditRepository(
 
-    aml: UploadFile | None = File(None),
+                repository.db
 
-    fx: UploadFile | None = File(None),
+            )
 
-    correspondent: UploadFile | None = File(None),
+        )
 
-    settlement: UploadFile | None = File(None),
+    def history(
 
-    current_user=Depends(
-        require_ops
-    ),
+        self
 
-    db: Session = Depends(
-        get_db
-    )
+    ):
 
-):
+        return self.repository.get_all()
 
-    return await FileService(
-
-        FileRepository(db)
-
-    ).upload_batch(
-
-        {
-            "payment": payment,
-            "bank": bank,
-            "aml": aml,
-            "fx": fx,
-            "correspondent": correspondent,
-            "settlement": settlement,
-        },
-
+    async def upload_batch(
+        self,
+        files: dict,
         bank_id,
+        user_id
+    ):
+        """Ingest any subset of {payment, bank, aml, fx, correspondent,
+        settlement} in one call. Each is stored to blob and normalized."""
 
-        current_user.id
+        summary = {"ingested": {}}
 
-    )
+        stage_map = {
+            "aml": LegStage.AML,
+            "fx": LegStage.FX,
+            "correspondent": LegStage.CORRESPONDENT,
+            "settlement": LegStage.SETTLEMENT,
+        }
 
+        for kind, upload in files.items():
 
-@router.get(
+            if upload is None:
+                continue
 
-    "",
+            contents = await upload.read()
 
-    response_model=list[PaymentFileResponse]
+            blob_name = f"{uuid.uuid4()}_{upload.filename}"
+            self.storage.upload(f"{kind}/{blob_name}", contents)
 
-)
-def history(
+            rows = Normalizer.rows(contents, upload.filename)
 
-    current_user=Depends(
-        require_viewer
-    ),
+            if kind == "payment":
+                self.repository.save_payment_transactions([
+                    self._build_payment_transaction(None, bank_id, r)
+                    for r in rows
+                ])
+            elif kind == "bank":
+                self.repository.save_bank_transactions([
+                    self._build_bank_transaction(bank_id, r) for r in rows
+                ])
+            else:
+                self.repository.save_legs([
+                    self._build_leg(stage_map[kind], r) for r in rows
+                ])
 
-    db: Session = Depends(
-        get_db
-    )
+            summary["ingested"][kind] = len(rows)
 
-):
+        self.audit.log(
+            user_id=user_id,
+            entity_type="PaymentFile",
+            entity_id=bank_id,
+            action="BATCH_UPLOAD",
+            new_value=summary["ingested"]
+        )
 
-    return FileService(
+        return summary
 
-        FileRepository(db)
+    def _build_leg(self, stage, row):
+        status = str(row.get("status", "PASS")).upper()
+        if status not in LegStatus.__members__:
+            status = "PASS"
+        return TransactionLeg(
+            end_to_end_id=str(row.get("end_to_end_id", "")),
+            stage=stage,
+            status=LegStatus[status],
+            detail=str(row.get("detail", "")) or None,
+            event_time=self._to_date(row.get("event_time"))
+        )
 
-    ).history()
+    def _build_payment_transaction(
+        self,
+        payment_file_id,
+        bank_id,
+        row
+    ):
+
+        return PaymentTransaction(
+
+            payment_file_id=payment_file_id,
+
+            bank_id=bank_id,
+
+            transaction_reference=str(row["transaction_reference"]),
+
+            end_to_end_id=str(row["end_to_end_id"]),
+
+            sender_account=str(row.get("sender_account", "")),
+
+            receiver_account=str(row.get("receiver_account", "")),
+
+            sender_name=str(row.get("sender_name", "")),
+
+            receiver_name=str(row.get("receiver_name", "")),
+
+            amount=float(row["amount"]),
+
+            currency=str(row["currency"]),
+
+            fx_rate=self._optional_float(row.get("fx_rate")),
+
+            payment_date=self._to_date(row["payment_date"]),
+
+            settlement_date=self._to_date(row.get("settlement_date")),
+
+            payment_type=str(row.get("payment_type", "CROSS_BORDER")),
+
+            status=PaymentStatus.PENDING
+
+        )
+
+    def _build_bank_transaction(
+        self,
+        bank_id,
+        row
+    ):
+
+        return BankTransaction(
+
+            bank_id=bank_id,
+
+            transaction_reference=str(row["transaction_reference"]),
+
+            end_to_end_id=str(row["end_to_end_id"]),
+
+            sender_account=str(row.get("sender_account", "")),
+
+            receiver_account=str(row.get("receiver_account", "")),
+
+            sender_name=str(row.get("sender_name", "")),
+
+            receiver_name=str(row.get("receiver_name", "")),
+
+            amount=float(row["amount"]),
+
+            currency=str(row["currency"]),
+
+            fx_rate=self._optional_float(row.get("fx_rate")),
+
+            payment_date=self._to_date(row["payment_date"]),
+
+            settlement_date=self._to_date(row.get("settlement_date")),
+
+            payment_type=str(row.get("payment_type", "CROSS_BORDER")),
+
+            status=str(row.get("status", "SETTLED"))
+
+        )
+
+    @staticmethod
+    def _optional_float(value):
+
+        if value is None or pd.isna(value):
+
+            return None
+
+        return float(value)
+
+    @staticmethod
+    def _to_date(value):
+
+        if value is None or pd.isna(value):
+
+            return None
+
+        return pd.to_datetime(value).to_pydatetime()
