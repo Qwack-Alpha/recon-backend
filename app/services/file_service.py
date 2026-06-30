@@ -1,304 +1,118 @@
-from datetime import UTC
-from datetime import datetime
 from uuid import UUID
 
-from fastapi import HTTPException
-from starlette.status import HTTP_404_NOT_FOUND
+from fastapi import APIRouter
+from fastapi import Depends
+from fastapi import File
+from fastapi import Form
+from fastapi import UploadFile
 
-from app.mappers.investigation_mapper import (
-    InvestigationMapper,
+from sqlalchemy.orm import Session
+
+from app.core.dependencies import (
+    require_ops,
+    require_viewer,
 )
 
-from app.models.attachment import (
-    Attachment,
+from app.db.session import (
+    get_db,
 )
 
-from app.models.comment import (
-    Comment,
+from app.repositories.file_repository import (
+    FileRepository,
 )
 
-from app.models.investigation_case import (
-    CaseStatus,
+from app.schemas.file import (
+    PaymentFileResponse,
 )
 
-from app.repositories.audit_repository import (
-    AuditRepository,
-)
-
-from app.repositories.investigation_repository import (
-    InvestigationRepository,
-)
-
-from app.services.audit_service import (
-    AuditService,
+from app.services.file_service import (
+    FileService,
 )
 
 
-class InvestigationService:
+router = APIRouter(
 
-    def __init__(
-        self,
-        repository: InvestigationRepository
-    ):
+    prefix="/files",
 
-        self.repository = repository
+    tags=["Upload"]
 
-        self.audit = AuditService(
+)
 
-            AuditRepository(
 
-                repository.db
+@router.post(
 
-            )
+    "/upload-batch"
 
-        )
+)
+async def upload_batch(
 
-    def get_all(
+    bank_id: UUID = Form(...),
 
-        self
+    payment: UploadFile | None = File(None),
 
-    ):
+    bank: UploadFile | None = File(None),
 
-        return [
+    aml: UploadFile | None = File(None),
 
-            InvestigationMapper.to_response(
+    fx: UploadFile | None = File(None),
 
-                case
+    correspondent: UploadFile | None = File(None),
 
-            ).overview
+    settlement: UploadFile | None = File(None),
 
-            for case in self.repository.get_all()
+    current_user=Depends(
+        require_ops
+    ),
 
-        ]
+    db: Session = Depends(
+        get_db
+    )
 
-    def get_case(
+):
 
-        self,
+    return await FileService(
 
-        case_id: UUID
+        FileRepository(db)
 
-    ):
+    ).upload_batch(
 
-        case = self.repository.get_case(
+        {
+            "payment": payment,
+            "bank": bank,
+            "aml": aml,
+            "fx": fx,
+            "correspondent": correspondent,
+            "settlement": settlement,
+        },
 
-            case_id
+        bank_id,
 
-        )
+        current_user.id
 
-        if case is None:
+    )
 
-            raise HTTPException(
 
-                status_code=HTTP_404_NOT_FOUND,
+@router.get(
 
-                detail="Investigation case not found."
+    "",
 
-            )
+    response_model=list[PaymentFileResponse]
 
-        return InvestigationMapper.to_response(
+)
+def history(
 
-            case
+    current_user=Depends(
+        require_viewer
+    ),
 
-        )
+    db: Session = Depends(
+        get_db
+    )
 
-    def update_status(
+):
 
-        self,
+    return FileService(
 
-        case_id: UUID,
+        FileRepository(db)
 
-        status: CaseStatus
-
-    ):
-
-        case = self.repository.get_case(
-
-            case_id
-
-        )
-
-        if case is None:
-
-            raise HTTPException(
-
-                status_code=HTTP_404_NOT_FOUND,
-
-                detail="Investigation case not found."
-
-            )
-
-        old_value = {
-
-            "status": case.status.value
-
-        }
-
-        case.status = status
-
-        if status in (
-
-            CaseStatus.RESOLVED,
-
-            CaseStatus.CLOSED,
-
-        ):
-
-            case.closed_at = datetime.now(
-
-                UTC
-
-            )
-
-        updated = self.repository.update(
-
-            case
-
-        )
-
-        self.audit.log(
-
-            user_id=case.owner_id,
-
-            entity_type="InvestigationCase",
-
-            entity_id=case.id,
-
-            action="STATUS_CHANGED",
-
-            old_value=old_value,
-
-            new_value={
-
-                "status": status.value
-
-            }
-
-        )
-
-        return updated
-
-    def add_comment(
-
-        self,
-
-        case_id: UUID,
-
-        user_id: UUID,
-
-        comment: str
-
-    ):
-
-        case = self.repository.get_case(
-
-            case_id
-
-        )
-
-        if case is None:
-
-            raise HTTPException(
-
-                status_code=HTTP_404_NOT_FOUND,
-
-                detail="Investigation case not found."
-
-            )
-
-        entity = Comment(
-
-            case_id=case_id,
-
-            user_id=user_id,
-
-            comment=comment
-
-        )
-
-        entity = self.repository.add_comment(
-
-            entity
-
-        )
-
-        self.audit.log(
-
-            user_id=user_id,
-
-            entity_type="InvestigationCase",
-
-            entity_id=case_id,
-
-            action="COMMENT_ADDED"
-
-        )
-
-        return entity
-
-    def add_attachment(
-
-        self,
-
-        case_id: UUID,
-
-        user_id: UUID,
-
-        file_name: str,
-
-        blob_url: str
-
-    ):
-
-        case = self.repository.get_case(
-
-            case_id
-
-        )
-
-        if case is None:
-
-            raise HTTPException(
-
-                status_code=HTTP_404_NOT_FOUND,
-
-                detail="Investigation case not found."
-
-            )
-
-        entity = Attachment(
-
-            case_id=case_id,
-
-            uploaded_by_id=user_id,
-
-            file_name=file_name,
-
-            blob_url=blob_url
-
-        )
-
-        entity = self.repository.add_attachment(
-
-            entity
-
-        )
-
-        self.audit.log(
-
-            user_id=user_id,
-
-            entity_type="InvestigationCase",
-
-            entity_id=case_id,
-
-            action="ATTACHMENT_ADDED",
-
-            new_value={
-
-                "file_name": file_name
-
-            }
-
-        )
-
-        return entity
+    ).history()
