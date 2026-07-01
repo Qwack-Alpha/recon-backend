@@ -77,8 +77,6 @@ class ReconciliationService:
 
         self,
 
-        payment_file_id,
-
         initiated_by
 
     ):
@@ -111,11 +109,7 @@ class ReconciliationService:
 
         )
 
-        payments = (
-            self.repository.get_payment_transactions(payment_file_id)
-            if payment_file_id
-            else self.repository.get_pending_payment_transactions()
-        )
+        payments = self.repository.get_pending_payment_transactions()
 
         if not payments:
 

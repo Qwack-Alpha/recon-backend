@@ -39,25 +39,6 @@ class ReconciliationRepository:
 
         return run
 
-    def get_payment_transactions(
-        self,
-        payment_file_id: UUID
-    ):
-
-        return list(
-
-            self.db.scalars(
-
-                select(PaymentTransaction)
-
-                .where(
-                    PaymentTransaction.payment_file_id == payment_file_id
-                )
-
-            ).all()
-
-        )
-
     def get_pending_payment_transactions(
         self
     ):
