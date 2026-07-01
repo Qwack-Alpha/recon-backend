@@ -98,7 +98,7 @@ class FileService:
             contents = await upload.read()
 
             blob_name = f"{uuid.uuid4()}_{upload.filename}"
-            self.storage.upload(f"{kind}/{blob_name}", contents)
+            blob_url = self.storage.upload(f"{kind}/{blob_name}", contents)
 
             rows = Normalizer.rows(contents, upload.filename)
 
@@ -115,6 +115,22 @@ class FileService:
                 self.repository.save_legs([
                     self._build_leg(stage_map[kind], r) for r in rows
                 ])
+
+            self.repository.create(
+                PaymentFile(
+                    bank_id=bank_id,
+                    file_name=blob_name,
+                    original_name=upload.filename,
+                    blob_url=blob_url,
+                    file_type=kind.upper(),
+                    checksum=str(uuid.uuid4()),
+                    uploaded_by_id=user_id,
+                    processing_status=ProcessingStatus.COMPLETED,
+                    total_records=len(rows),
+                    valid_records=len(rows),
+                    invalid_records=0
+                )
+            )
 
             summary["ingested"][kind] = len(rows)
 
