@@ -174,18 +174,193 @@ class AIService:
             )
 
         reconciliation = (
-            case.exception
-            .reconciliation_result
+            case.exception.reconciliation_result
         )
 
+        payment = reconciliation.payment_transaction
+
+        bank = reconciliation.bank_transaction
+
+        context = {
+
+            "investigation_case": {
+
+                "case_number": case.case_number,
+
+                "title": case.title,
+
+                "description": case.description,
+
+                "priority": case.priority.value,
+
+                "status": case.status.value,
+
+                "owner": str(case.owner_id) if case.owner_id else None,
+
+            },
+
+            "exception": {
+
+                "type": case.exception.exception_type.value,
+
+                "severity": case.exception.severity.value,
+
+                "status": case.exception.status.value,
+
+                "detected_at": str(case.exception.detected_at),
+
+                "resolution_notes": case.exception.resolution_notes,
+
+            },
+
+            "reconciliation": {
+
+                "status": reconciliation.reconciliation_status.value,
+
+                "match_type": reconciliation.match_type.value,
+
+                "confidence_score": float(
+                    reconciliation.confidence_score
+                ),
+
+                "matched_by": reconciliation.matched_by,
+
+                "matched_at": str(
+                    reconciliation.matched_at
+                )
+
+            },
+
+            "payment_transaction": {
+
+                "transaction_reference":
+                    payment.transaction_reference,
+
+                "end_to_end_id":
+                    payment.end_to_end_id,
+
+                "sender_name":
+                    payment.sender_name,
+
+                "receiver_name":
+                    payment.receiver_name,
+
+                "sender_account":
+                    payment.sender_account,
+
+                "receiver_account":
+                    payment.receiver_account,
+
+                "amount":
+                    float(payment.amount),
+
+                "currency":
+                    payment.currency,
+
+                "payment_date":
+                    str(payment.payment_date),
+
+                "settlement_date":
+                    str(payment.settlement_date),
+
+                "status":
+                    payment.status.value,
+
+                "fx_rate":
+                    float(payment.fx_rate)
+                    if payment.fx_rate is not None
+                    else None,
+
+                "raw":
+                    payment.raw_json,
+
+            },
+
+            "bank_transaction":
+
+                None if bank is None else {
+
+                    "transaction_reference":
+                        bank.transaction_reference,
+
+                    "end_to_end_id":
+                        bank.end_to_end_id,
+
+                    "sender_name":
+                        bank.sender_name,
+
+                    "receiver_name":
+                        bank.receiver_name,
+
+                    "sender_account":
+                        bank.sender_account,
+
+                    "receiver_account":
+                        bank.receiver_account,
+
+                    "amount":
+                        float(bank.amount),
+
+                    "currency":
+                        bank.currency,
+
+                    "payment_date":
+                        str(bank.payment_date),
+
+                    "settlement_date":
+                        str(bank.settlement_date),
+
+                    "status":
+                        bank.status,
+
+                    "fx_rate":
+                        float(bank.fx_rate)
+                        if bank.fx_rate is not None
+                        else None,
+
+                    "raw":
+                        bank.raw_json,
+
+                },
+
+            "comparison": {
+
+                "payment_exists": payment is not None,
+
+                "bank_exists": bank is not None,
+
+                "amount_match":
+
+                    False if bank is None else
+
+                    float(payment.amount) == float(bank.amount),
+
+                "currency_match":
+
+                    False if bank is None else
+
+                    payment.currency == bank.currency,
+
+                "reference_match":
+
+                    False if bank is None else
+
+                    payment.transaction_reference ==
+                    bank.transaction_reference,
+
+                "end_to_end_match":
+
+                    False if bank is None else
+
+                    payment.end_to_end_id ==
+                    bank.end_to_end_id,
+
+            }
+
+        }
+
         result = self.exception_agent.analyze(
-
-            reconciliation,
-
-            reconciliation.payment_transaction,
-
-            reconciliation.bank_transaction
-
+            context
         )
 
         self.audit.log(
@@ -202,22 +377,25 @@ class AIService:
 
         return {
 
-            "explanation": result.get(
-                "business_explanation",
-                ""
-            ),
-
-            "recommendation": result.get(
-                "root_cause",
-                ""
-            ),
-
-            "confidence": float(
+            "explanation":
                 result.get(
-                    "confidence",
-                    0
-                )
-            ),
+                    "business_explanation",
+                    ""
+                ),
+
+            "recommendation":
+                result.get(
+                    "root_cause",
+                    ""
+                ),
+
+            "confidence":
+                float(
+                    result.get(
+                        "confidence",
+                        0
+                    )
+                ),
 
         }
 
