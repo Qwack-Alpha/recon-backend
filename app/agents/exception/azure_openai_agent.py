@@ -41,7 +41,7 @@ Your responsibilities:
 4. Identify the operational domain responsible.
 5. Describe the customer/business impact.
 6. Recommend concrete operational actions.
-7. Mention any risks.
+7. Mention any operational risks.
 8. Mention any missing information if confidence is reduced.
 9. Produce a confidence score between 0 and 100.
 
@@ -56,7 +56,7 @@ Examples:
 → FX exception.
 
 • Bank transaction missing
-→ Missing settlement or missing bank confirmation.
+→ Missing bank confirmation or settlement issue.
 
 • Settlement delayed
 → Settlement timing issue.
@@ -65,20 +65,27 @@ Examples:
 → Compliance hold.
 
 • Correspondent failed
-→ Nostro/Vostro or correspondent routing issue.
+→ Correspondent banking routing issue.
 
-Only use information present in the supplied context.
+Rules:
 
-Return ONLY JSON.
+- Base your answer ONLY on the supplied investigation context.
+- Do not invent data.
+- If data is missing, explicitly mention it.
+- Return ONLY valid JSON.
 
-{
-    "root_cause":"",
-    "confidence":0,
-    "business_explanation":"",
-    "operational_domain":"",
-    "business_impact":"",
-    "recommended_actions":[]
-}
+JSON Schema:
+
+{{
+    "root_cause": "",
+    "confidence": 0,
+    "business_explanation": "",
+    "operational_domain": "",
+    "business_impact": "",
+    "recommended_actions": [
+        ""
+    ]
+}}
 """
 
         response = client.responses.create(
