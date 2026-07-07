@@ -173,6 +173,12 @@ class ExceptionService:
 
         exception.status = ExceptionStatus.RESOLVED
 
+        if exception.investigation_case:
+
+            exception.investigation_case.status = CaseStatus.RESOLVED
+
+            exception.investigation_case.closed_at = datetime.now(UTC)
+
         exception.resolution_notes = resolution_notes
 
         exception.resolved_at = datetime.now(

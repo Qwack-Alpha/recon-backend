@@ -5,6 +5,8 @@ from app.agents.matching.factory import (
     MatchingAgentFactory,
 )
 
+from datetime import timedelta
+
 from app.models.exception import (
     Exception,
     ExceptionStatus,
@@ -374,6 +376,9 @@ class ReconciliationService:
                         "Auto-generated investigation case from "
                         "reconciliation run."
                     ),
+                    due_date=self._due_date(
+                        self._priority(exception_record.severity)
+                    ),
                     priority=self._priority(exception_record.severity),
                     status=CaseStatus.OPEN
                 )
@@ -413,3 +418,19 @@ class ReconciliationService:
         }
 
         return mapping.get(severity, CasePriority.LOW)
+
+@staticmethod
+def _due_date(priority):
+
+    now = datetime.now(UTC)
+
+    if priority == CasePriority.CRITICAL:
+        return now + timedelta(hours=4)
+
+    if priority == CasePriority.HIGH:
+        return now + timedelta(days=1)
+
+    if priority == CasePriority.MEDIUM:
+        return now + timedelta(days=3)
+
+    return now + timedelta(days=5)
