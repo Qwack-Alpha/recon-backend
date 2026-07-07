@@ -433,17 +433,47 @@ class AIService:
 
         return {
 
-            "explanation": result.get(
-                "assigned_team",
+            "summary": result.get(
+                "summary",
                 ""
             ),
 
-            "recommendation": result.get(
-                "recommendation",
+            "root_cause": result.get(
+                "root_cause",
                 ""
             ),
 
-            "confidence": 100.0,
+            "business_explanation": result.get(
+                "business_explanation",
+                ""
+            ),
+
+            "operational_domain": result.get(
+                "operational_domain",
+                ""
+            ),
+
+            "business_impact": result.get(
+                "business_impact",
+                ""
+            ),
+
+            "confidence": float(
+                result.get(
+                    "confidence",
+                    0
+                )
+            ),
+
+            "evidence": result.get(
+                "evidence",
+                []
+            ),
+
+            "recommended_actions": result.get(
+                "recommended_actions",
+                []
+            )
 
         }
 

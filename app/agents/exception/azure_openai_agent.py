@@ -74,18 +74,46 @@ Rules:
 - If data is missing, explicitly mention it.
 - Return ONLY valid JSON.
 
+The "evidence" array must contain one object for every important reconciliation field.
+
+Possible fields include:
+
+- Transaction Reference
+- End-to-End ID
+- Amount
+- Currency
+- Payment Status
+- Settlement Date
+- FX Rate
+
+For every field return:
+
+- field
+- payment
+- bank
+- result (MATCH / MISMATCH / MISSING)
+
 JSON Schema:
 
-{{
+{
+    "summary": "",
     "root_cause": "",
     "confidence": 0,
     "business_explanation": "",
     "operational_domain": "",
     "business_impact": "",
+    "evidence": [
+        {
+            "field": "",
+            "payment": "",
+            "bank": "",
+            "result": ""
+        }
+    ],
     "recommended_actions": [
         ""
     ]
-}}
+}
 """
 
         response = client.responses.create(
