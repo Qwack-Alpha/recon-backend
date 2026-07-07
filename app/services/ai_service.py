@@ -57,7 +57,7 @@ class AIService:
             )
         )
 
-    def chat(
+        def chat(
         self,
         user_id: UUID,
         question: str
@@ -67,25 +67,49 @@ class AIService:
             user_id
         )
 
-        context = "\n".join(
-            h.question
-            for h in history[:5]
-        )
+        platform_context = self.repository.get_copilot_context()
+
+        context = {
+
+            "platform": platform_context,
+
+            "recent_conversation": [
+
+                {
+                    "question": item.question,
+                    "answer": item.answer
+                }
+
+                for item in history[:5]
+
+            ]
+
+        }
 
         answer = self.copilot.chat(
+
             question,
+
             context
+
         )
 
         chat = AIChatHistory(
+
             user_id=user_id,
+
             question=question,
+
             answer=answer,
+
             tokens=0,
+
         )
 
         self.repository.save_chat(
+
             chat
+
         )
 
         self.audit.log(
@@ -103,9 +127,13 @@ class AIService:
         conversation = [
 
             {
+
                 "role": "user",
+
                 "message": h.question,
+
                 "created_at": h.created_at,
+
             }
 
             for h in reversed(history[:10])
@@ -115,9 +143,13 @@ class AIService:
         conversation.append(
 
             {
+
                 "role": "assistant",
+
                 "message": answer,
+
                 "created_at": chat.created_at,
+
             }
 
         )
