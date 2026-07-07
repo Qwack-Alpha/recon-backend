@@ -61,7 +61,7 @@ class AIService:
         self,
         user_id: UUID,
         question: str
-    ):
+        ):
 
         history = self.repository.get_history(
             user_id
