@@ -377,25 +377,42 @@ class AIService:
 
         return {
 
-            "explanation":
-                result.get(
-                    "business_explanation",
-                    ""
-                ),
+            "summary": result.get(
+                "business_explanation",
+                ""
+            ),
 
-            "recommendation":
-                result.get(
-                    "root_cause",
-                    ""
-                ),
+            "root_cause": result.get(
+                "root_cause",
+                ""
+            ),
 
-            "confidence":
-                float(
-                    result.get(
-                        "confidence",
-                        0
-                    )
-                ),
+            "business_impact": result.get(
+                "business_impact",
+                ""
+            ),
+
+            "operational_domain": result.get(
+                "operational_domain",
+                ""
+            ),
+
+            "confidence": float(
+                result.get(
+                    "confidence",
+                    0
+                )
+            ),
+
+            "evidence": result.get(
+                "evidence",
+                []
+            ),
+
+            "recommended_actions": result.get(
+                "recommended_actions",
+                []
+            )
 
         }
 
@@ -433,47 +450,17 @@ class AIService:
 
         return {
 
-            "summary": result.get(
-                "summary",
+            "explanation": result.get(
+                "assigned_team",
                 ""
             ),
 
-            "root_cause": result.get(
-                "root_cause",
+            "recommendation": result.get(
+                "recommendation",
                 ""
             ),
 
-            "business_explanation": result.get(
-                "business_explanation",
-                ""
-            ),
-
-            "operational_domain": result.get(
-                "operational_domain",
-                ""
-            ),
-
-            "business_impact": result.get(
-                "business_impact",
-                ""
-            ),
-
-            "confidence": float(
-                result.get(
-                    "confidence",
-                    0
-                )
-            ),
-
-            "evidence": result.get(
-                "evidence",
-                []
-            ),
-
-            "recommended_actions": result.get(
-                "recommended_actions",
-                []
-            )
+            "confidence": 100.0,
 
         }
 
