@@ -57,112 +57,6 @@ class AIService:
             )
         )
 
-        def chat(
-        self,
-        user_id: UUID,
-        question: str
-        ):
-
-        history = self.repository.get_history(
-            user_id
-        )
-
-        platform_context = self.repository.get_copilot_context()
-
-        context = {
-
-            "platform": platform_context,
-
-            "recent_conversation": [
-
-                {
-                    "question": item.question,
-                    "answer": item.answer
-                }
-
-                for item in history[:5]
-
-            ]
-
-        }
-
-        answer = self.copilot.chat(
-
-            question,
-
-            context
-
-        )
-
-        chat = AIChatHistory(
-
-            user_id=user_id,
-
-            question=question,
-
-            answer=answer,
-
-            tokens=0,
-
-        )
-
-        self.repository.save_chat(
-
-            chat
-
-        )
-
-        self.audit.log(
-
-            user_id=user_id,
-
-            entity_type="AI",
-
-            entity_id=chat.id,
-
-            action="CHAT"
-
-        )
-
-        conversation = [
-
-            {
-
-                "role": "user",
-
-                "message": h.question,
-
-                "created_at": h.created_at,
-
-            }
-
-            for h in reversed(history[:10])
-
-        ]
-
-        conversation.append(
-
-            {
-
-                "role": "assistant",
-
-                "message": answer,
-
-                "created_at": chat.created_at,
-
-            }
-
-        )
-
-        return {
-
-            "answer": answer,
-
-            "tokens_used": 0,
-
-            "conversation": conversation,
-
-        }
 
     def history(
         self,
@@ -493,6 +387,114 @@ class AIService:
             ),
 
             "confidence": 100.0,
+
+        }
+    
+    def chat(
+        self,
+        user_id: UUID,
+        question: str
+    ):
+
+        history = self.repository.get_history(
+            user_id
+        )
+
+        platform_context = (
+            self.repository.get_copilot_context()
+        )
+
+        context = {
+
+            "platform": platform_context,
+
+            "recent_conversation": [
+
+                {
+
+                    "question": item.question,
+
+                    "answer": item.answer
+
+                }
+
+                for item in history[:5]
+
+            ]
+
+        }
+
+        answer = self.copilot.chat(
+
+            question,
+
+            context
+
+        )
+
+        chat = AIChatHistory(
+
+            user_id=user_id,
+
+            question=question,
+
+            answer=answer,
+
+            tokens=0,
+
+        )
+
+        self.repository.save_chat(chat)
+
+        self.audit.log(
+
+            user_id=user_id,
+
+            entity_type="AI",
+
+            entity_id=chat.id,
+
+            action="CHAT"
+
+        )
+
+        conversation = [
+
+            {
+
+                "role": "user",
+
+                "message": h.question,
+
+                "created_at": h.created_at,
+
+            }
+
+            for h in reversed(history[:10])
+
+        ]
+
+        conversation.append(
+
+            {
+
+                "role": "assistant",
+
+                "message": answer,
+
+                "created_at": chat.created_at,
+
+            }
+
+        )
+
+        return {
+
+            "answer": answer,
+
+            "tokens_used": 0,
+
+            "conversation": conversation,
 
         }
 
