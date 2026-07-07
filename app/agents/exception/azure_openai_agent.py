@@ -20,6 +20,26 @@ class AzureOpenAIExceptionAgent:
 
         client = AzureOpenAIClient.client()
 
+        schema = {
+            "summary": "",
+            "root_cause": "",
+            "confidence": 0,
+            "business_explanation": "",
+            "operational_domain": "",
+            "business_impact": "",
+            "evidence": [
+                {
+                    "field": "",
+                    "payment": "",
+                    "bank": "",
+                    "result": ""
+                }
+            ],
+            "recommended_actions": [
+                ""
+            ]
+        }
+
         prompt = f"""
 You are a Senior Cross-Border Payments Operations Analyst working for a Tier-1 Global Bank.
 
@@ -73,6 +93,11 @@ Rules:
 - Do not invent data.
 - If data is missing, explicitly mention it.
 - Return ONLY valid JSON.
+- Keep the summary concise (3–5 sentences).
+- Root cause should be a single paragraph.
+- Business impact should be business-focused.
+- Operational domain should be one team only.
+- Confidence must be between 0 and 100.
 
 The "evidence" array must contain one object for every important reconciliation field.
 
@@ -95,25 +120,7 @@ For every field return:
 
 JSON Schema:
 
-{
-    "summary": "",
-    "root_cause": "",
-    "confidence": 0,
-    "business_explanation": "",
-    "operational_domain": "",
-    "business_impact": "",
-    "evidence": [
-        {
-            "field": "",
-            "payment": "",
-            "bank": "",
-            "result": ""
-        }
-    ],
-    "recommended_actions": [
-        ""
-    ]
-}
+{json.dumps(schema, indent=2)}
 """
 
         response = client.responses.create(
