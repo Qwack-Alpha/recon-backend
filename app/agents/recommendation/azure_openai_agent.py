@@ -11,10 +11,6 @@ from app.agents.common.json_parser import (
     JsonParser,
 )
 
-from app.core.config import (
-    settings,
-)
-
 
 USECASE_ID = "ecb6bd82-1937-4530-a528-0476d41f5654"
 
@@ -66,40 +62,28 @@ Return ONLY valid JSON.
 
         completion_start_time = get_utc_now()
 
-        client = AzureOpenAIClient.client()
+        output = AzureOpenAIClient.complete(
 
-        response = client.chat.completions.create(
-
-            model=settings.AZURE_OPENAI_DEPLOYMENT,
-
-            name="recommendation",
-
-            messages=[
-                {
-                    "role": "system",
-                    "content": (
-                        "You are the Recommendation Agent for "
-                        "ReconSphere AI."
-                    )
-                },
-                {
-                    "role": "user",
-                    "content": prompt
-                }
-            ],
+            prompt,
 
             metadata={
+
                 "agent_id": AGENT_ID,
+
                 "agent_name": AGENT_NAME,
+
                 "usecase_id": USECASE_ID,
+
                 "environment": ENVIRONMENT,
+
                 "llm_provider": LLM_PROVIDER,
+
                 "node": "recommendation",
+
                 "completion_start_time": completion_start_time,
+
             }
 
         )
-
-        output = response.choices[0].message.content
 
         return JsonParser.parse(output)

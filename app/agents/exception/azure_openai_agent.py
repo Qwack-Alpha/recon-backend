@@ -12,8 +12,6 @@ from app.agents.common.json_parser import (
     JsonParser,
 )
 
-from app.core.config import settings
-
 
 USECASE_ID = "ecb6bd82-1937-4530-a528-0476d41f5654"
 
@@ -42,8 +40,6 @@ class AzureOpenAIExceptionAgent:
         self,
         context: dict
     ):
-
-        client = AzureOpenAIClient.client()
 
         schema = {
             "summary": "",
@@ -150,38 +146,28 @@ JSON Schema:
 
         completion_start_time = get_utc_now()
 
-        response = client.chat.completions.create(
+        output = AzureOpenAIClient.complete(
 
-            model=settings.AZURE_OPENAI_DEPLOYMENT,
-
-            name="exception-analysis-1",
-
-            messages=[
-                {
-                    "role": "system",
-                    "content": (
-                        "You are the Exception Analysis Agent for "
-                        "ReconSphere AI."
-                    )
-                },
-                {
-                    "role": "user",
-                    "content": prompt
-                }
-            ],
+            prompt,
 
             metadata={
+
                 "agent_id": AGENT_ID,
+
                 "agent_name": AGENT_NAME,
+
                 "usecase_id": USECASE_ID,
+
                 "environment": ENVIRONMENT,
+
                 "llm_provider": LLM_PROVIDER,
+
                 "node": "exception_analysis_1",
+
                 "completion_start_time": completion_start_time,
+
             }
 
         )
-
-        output = response.choices[0].message.content
 
         return JsonParser.parse(output)

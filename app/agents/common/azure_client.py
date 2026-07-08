@@ -1,10 +1,6 @@
-from langfuse import get_client
-from langfuse.openai import AzureOpenAI
+from openai import OpenAI
 
 from app.core.config import settings
-
-
-langfuse = get_client()
 
 
 class AzureOpenAIClient:
@@ -16,13 +12,11 @@ class AzureOpenAIClient:
 
         if cls._client is None:
 
-            cls._client = AzureOpenAI(
+            cls._client = OpenAI(
+
+                base_url=f"{settings.AZURE_OPENAI_ENDPOINT}/openai/v1",
 
                 api_key=settings.AZURE_OPENAI_KEY,
-
-                api_version=settings.AZURE_OPENAI_API_VERSION,
-
-                azure_endpoint=settings.AZURE_OPENAI_ENDPOINT,
 
                 timeout=60,
 
@@ -36,22 +30,19 @@ class AzureOpenAIClient:
     def complete(
         cls,
         prompt: str,
-        temperature: float = 0
+        temperature: float = 0,
+        **kwargs
     ):
 
-        response = cls.client().chat.completions.create(
+        # Ignore any metadata for now.
+        kwargs.pop("metadata", None)
+
+        response = cls.client().responses.create(
 
             model=settings.AZURE_OPENAI_DEPLOYMENT,
 
-            messages=[
-                {
-                    "role": "user",
-                    "content": prompt
-                }
-            ],
-
-            temperature=temperature
+            input=prompt
 
         )
 
-        return response.choices[0].message.content
+        return response.output_text

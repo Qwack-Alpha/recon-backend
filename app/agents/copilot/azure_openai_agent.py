@@ -8,10 +8,6 @@ from app.agents.common.azure_client import (
     AzureOpenAIClient
 )
 
-from app.core.config import (
-    settings
-)
-
 
 USECASE_ID = "ecb6bd82-1937-4530-a528-0476d41f5654"
 
@@ -134,24 +130,9 @@ Never fabricate transactions, cases, exceptions, or statistics.
 
         completion_start_time = get_utc_now()
 
-        client = AzureOpenAIClient.client()
+        return AzureOpenAIClient.complete(
 
-        response = client.chat.completions.create(
-
-            model=settings.AZURE_OPENAI_DEPLOYMENT,
-
-            name="reconai-copilot",
-
-            messages=[
-                {
-                    "role": "system",
-                    "content": "You are the ReconAI Copilot."
-                },
-                {
-                    "role": "user",
-                    "content": prompt
-                }
-            ],
+            prompt,
 
             metadata={
 
@@ -172,5 +153,3 @@ Never fabricate transactions, cases, exceptions, or statistics.
             }
 
         )
-
-        return response.choices[0].message.content
