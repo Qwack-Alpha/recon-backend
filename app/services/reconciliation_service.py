@@ -471,18 +471,18 @@ class ReconciliationService:
 
         return mapping.get(severity, CasePriority.LOW)
 
-@staticmethod
-def _due_date(priority):
+    @staticmethod
+    def _due_date(priority):
 
-    now = datetime.now(UTC)
+        now = datetime.now(UTC)
 
-    if priority == CasePriority.CRITICAL:
-        return now + timedelta(hours=4)
+        if priority == CasePriority.CRITICAL:
+            return now + timedelta(hours=4)
 
-    if priority == CasePriority.HIGH:
-        return now + timedelta(days=1)
+        if priority == CasePriority.HIGH:
+            return now + timedelta(days=1)
 
-    if priority == CasePriority.MEDIUM:
-        return now + timedelta(days=3)
+        if priority == CasePriority.MEDIUM:
+            return now + timedelta(days=3)
 
-    return now + timedelta(days=5)
+        return now + timedelta(days=5)
