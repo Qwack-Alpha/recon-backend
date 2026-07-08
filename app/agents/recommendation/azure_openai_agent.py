@@ -4,15 +4,15 @@ from datetime import timezone
 from langfuse import observe
 
 from app.agents.common.azure_client import (
-    AzureOpenAIClient
+    AzureOpenAIClient,
 )
 
 from app.agents.common.json_parser import (
-    JsonParser
+    JsonParser,
 )
 
 from app.core.config import (
-    settings
+    settings,
 )
 
 
@@ -56,11 +56,11 @@ Case:
 Return ONLY valid JSON.
 
 {{
-    "recommendation":"",
-    "priority":"",
-    "assigned_team":"",
-    "estimated_resolution":"",
-    "escalation_required":false
+    "recommendation": "",
+    "priority": "",
+    "assigned_team": "",
+    "estimated_resolution": "",
+    "escalation_required": false
 }}
 """
 
@@ -77,7 +77,10 @@ Return ONLY valid JSON.
             messages=[
                 {
                     "role": "system",
-                    "content": "You are the Recommendation Agent."
+                    "content": (
+                        "You are the Recommendation Agent for "
+                        "ReconSphere AI."
+                    )
                 },
                 {
                     "role": "user",
@@ -86,21 +89,13 @@ Return ONLY valid JSON.
             ],
 
             metadata={
-
                 "agent_id": AGENT_ID,
-
                 "agent_name": AGENT_NAME,
-
                 "usecase_id": USECASE_ID,
-
                 "environment": ENVIRONMENT,
-
                 "llm_provider": LLM_PROVIDER,
-
                 "node": "recommendation",
-
                 "completion_start_time": completion_start_time,
-
             }
 
         )

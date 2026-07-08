@@ -4,15 +4,15 @@ from datetime import timezone
 from langfuse import observe
 
 from app.agents.common.azure_client import (
-    AzureOpenAIClient
+    AzureOpenAIClient,
 )
 
 from app.agents.common.json_parser import (
-    JsonParser
+    JsonParser,
 )
 
 from app.core.config import (
-    settings
+    settings,
 )
 
 
@@ -47,7 +47,7 @@ class AzureOpenAIMatchingAgent:
 
         bank,
 
-        score
+        score,
 
     ):
 
@@ -134,54 +134,48 @@ Do not explain outside JSON.
 
         completion_start_time = get_utc_now()
 
-        try:
+        client = AzureOpenAIClient.client()
 
-            client = AzureOpenAIClient.client()
+        response = client.chat.completions.create(
 
-            response = client.chat.completions.create(
+            model=settings.AZURE_OPENAI_DEPLOYMENT,
 
-                model=settings.AZURE_OPENAI_DEPLOYMENT,
+            name="intelligent-matching",
 
-                name="intelligent-matching",
-
-                messages=[
-                    {
-                        "role": "system",
-                        "content": "You are ReconAI Intelligent Matching Agent."
-                    },
-                    {
-                        "role": "user",
-                        "content": prompt
-                    }
-                ],
-
-                metadata={
-
-                    "agent_id": AGENT_ID,
-
-                    "agent_name": AGENT_NAME,
-
-                    "usecase_id": USECASE_ID,
-
-                    "environment": ENVIRONMENT,
-
-                    "llm_provider": LLM_PROVIDER,
-
-                    "node": "intelligent_matching",
-
-                    "completion_start_time": completion_start_time,
-
+            messages=[
+                {
+                    "role": "system",
+                    "content": "You are ReconAI Intelligent Matching Agent."
+                },
+                {
+                    "role": "user",
+                    "content": prompt
                 }
+            ],
 
-            )
+            metadata={
 
-            output = response.choices[0].message.content
+                "agent_id": AGENT_ID,
 
-            result = JsonParser.parse(output)
+                "agent_name": AGENT_NAME,
 
-        except Exception:
+                "usecase_id": USECASE_ID,
 
-            result = {}
+                "environment": ENVIRONMENT,
+
+                "llm_provider": LLM_PROVIDER,
+
+                "node": "intelligent_matching",
+
+                "completion_start_time": completion_start_time,
+
+            }
+
+        )
+
+        output = response.choices[0].message.content
+
+        result = JsonParser.parse(output)
 
         return {
 

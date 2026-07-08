@@ -134,52 +134,43 @@ Never fabricate transactions, cases, exceptions, or statistics.
 
         completion_start_time = get_utc_now()
 
-        try:
+        client = AzureOpenAIClient.client()
 
-            client = AzureOpenAIClient.client()
+        response = client.chat.completions.create(
 
-            response = client.chat.completions.create(
+            model=settings.AZURE_OPENAI_DEPLOYMENT,
 
-                model=settings.AZURE_OPENAI_DEPLOYMENT,
+            name="reconai-copilot",
 
-                name="reconai-copilot",
-
-                messages=[
-                    {
-                        "role": "system",
-                        "content": "You are the ReconAI Copilot."
-                    },
-                    {
-                        "role": "user",
-                        "content": prompt
-                    }
-                ],
-
-                metadata={
-
-                    "agent_id": AGENT_ID,
-
-                    "agent_name": AGENT_NAME,
-
-                    "usecase_id": USECASE_ID,
-
-                    "environment": ENVIRONMENT,
-
-                    "llm_provider": LLM_PROVIDER,
-
-                    "node": "reconai_copilot",
-
-                    "completion_start_time": completion_start_time,
-
+            messages=[
+                {
+                    "role": "system",
+                    "content": "You are the ReconAI Copilot."
+                },
+                {
+                    "role": "user",
+                    "content": prompt
                 }
+            ],
 
-            )
+            metadata={
 
-            return response.choices[0].message.content
+                "agent_id": AGENT_ID,
 
-        except Exception:
+                "agent_name": AGENT_NAME,
 
-            return (
-                "ReconSphere AI Copilot is temporarily unavailable. "
-                "Please retry shortly."
-            )
+                "usecase_id": USECASE_ID,
+
+                "environment": ENVIRONMENT,
+
+                "llm_provider": LLM_PROVIDER,
+
+                "node": "reconai_copilot",
+
+                "completion_start_time": completion_start_time,
+
+            }
+
+        )
+
+        return response.choices[0].message.content
