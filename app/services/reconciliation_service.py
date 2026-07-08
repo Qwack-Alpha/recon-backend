@@ -115,6 +115,46 @@ class ReconciliationService:
 
         if not payments:
 
+            run.completed_at = datetime.now(UTC)
+
+            run.total_transactions = 0
+
+            run.matched = 0
+
+            run.unmatched = 0
+
+            run.exceptions = 0
+
+            run.ai_processed = 0
+
+            run.status = ReconciliationRunStatus.COMPLETED
+
+            self.repository.update_run(run)
+
+            self.audit.log(
+
+                user_id=initiated_by,
+
+                entity_type="ReconciliationRun",
+
+                entity_id=run.id,
+
+                action="COMPLETED",
+
+                new_value={
+
+                    "matched": 0,
+
+                    "exceptions": 0,
+
+                    "total": 0,
+
+                    "ai_processed": 0
+
+                }
+
+            )
+
             return run
 
         bank_transactions = self.repository.get_all_bank_transactions()
