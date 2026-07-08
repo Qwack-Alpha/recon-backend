@@ -379,33 +379,61 @@ class ReconciliationService:
         if not payloads:
             return
 
-        exception_records = []
+        new_exceptions = []
+
+        new_cases = []
 
         for reconciliation_result, payment, bank in payloads:
 
-            failed_leg = self.repository.get_failed_leg(payment.end_to_end_id)
-
-            exception_type, severity = self._classify(payment, bank, failed_leg)
-
-            exception_records.append(
-                Exception(
-                    reconciliation_result_id=reconciliation_result.id,
-                    exception_type=exception_type,
-                    severity=severity,
-                    status=ExceptionStatus.OPEN,
-                    detected_at=datetime.now(UTC)
-                )
+            failed_leg = self.repository.get_failed_leg(
+                payment.end_to_end_id
             )
 
-        self.repository.save_exceptions(exception_records)
+            exception_type, severity = self._classify(
+                payment,
+                bank,
+                failed_leg
+            )
 
-        cases = []
+            existing_exception = self.repository.get_open_exception(
+                payment.id
+            )
 
-        for index, exception_record in enumerate(exception_records, start=1):
+            if existing_exception:
 
-            payment = payloads[index - 1][1]
+                existing_exception.reconciliation_result_id = (
+                    reconciliation_result.id
+                )
 
-            failed_leg = self.repository.get_failed_leg(payment.end_to_end_id)
+                existing_exception.exception_type = exception_type
+
+                existing_exception.severity = severity
+
+                existing_exception.detected_at = datetime.now(UTC)
+
+                self.repository.db.commit()
+
+                continue
+
+            exception_record = Exception(
+
+                reconciliation_result_id=reconciliation_result.id,
+
+                exception_type=exception_type,
+
+                severity=severity,
+
+                status=ExceptionStatus.OPEN,
+
+                detected_at=datetime.now(UTC)
+
+            )
+
+            self.repository.db.add(exception_record)
+
+            self.repository.db.flush()
+
+            new_exceptions.append(exception_record)
 
             stuck = (
                 f" — stuck at {failed_leg.stage.value} "
@@ -413,30 +441,51 @@ class ReconciliationService:
                 if failed_leg else ""
             )
 
-            cases.append(
+            existing_case = self.repository.get_open_case(
+                exception_record.id
+            )
+
+            if existing_case:
+                continue
+
+            new_cases.append(
+
                 InvestigationCase(
+
                     exception_id=exception_record.id,
+
                     case_number=(
                         f"CASE-{datetime.now(UTC):%Y%m%d}-"
                         f"{exception_record.id.hex[:8].upper()}"
                     ),
+
                     title=(
-                        f"{exception_record.exception_type.value} exception "
+                        f"{exception_type.value} exception "
                         f"on {payment.transaction_reference}{stuck}"
                     ),
+
                     description=(
                         "Auto-generated investigation case from "
                         "reconciliation run."
                     ),
+
                     due_date=self._due_date(
-                        self._priority(exception_record.severity)
+                        self._priority(severity)
                     ),
-                    priority=self._priority(exception_record.severity),
+
+                    priority=self._priority(severity),
+
                     status=CaseStatus.OPEN
+
                 )
+
             )
 
-        self.repository.save_cases(cases)
+        if new_cases:
+
+            self.repository.db.add_all(new_cases)
+
+        self.repository.db.commit()
 
     @staticmethod
     def _classify(payment, bank, failed_leg=None):
