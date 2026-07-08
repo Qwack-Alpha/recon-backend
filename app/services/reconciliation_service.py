@@ -31,6 +31,10 @@ from app.models.reconciliation_run import (
     ReconciliationRunStatus,
 )
 
+from app.models.payment_transaction import (
+    PaymentStatus,
+)
+
 from app.reconciliation.reconciliation_service import (
     EnterpriseReconciliationService,
 )
@@ -232,6 +236,14 @@ class ReconciliationService:
                 else ReconciliationStatus.EXCEPTION
 
             )
+
+            if status == ReconciliationStatus.MATCHED:
+
+                result["payment"].status = PaymentStatus.SUCCESS
+
+            else:
+
+                result["payment"].status = PaymentStatus.FAILED
 
             if status == ReconciliationStatus.MATCHED:
 
