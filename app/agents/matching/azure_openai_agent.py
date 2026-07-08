@@ -1,3 +1,7 @@
+from datetime import datetime
+from datetime import timezone
+
+from langfuse import observe
 
 from app.agents.common.azure_client import (
     AzureOpenAIClient
@@ -12,8 +16,29 @@ from app.core.config import (
 )
 
 
+USECASE_ID = "ecb6bd82-1937-4530-a528-0476d41f5654"
+
+AGENT_ID = 172
+
+AGENT_NAME = "Intelligent Matching"
+
+ENVIRONMENT = "production"
+
+LLM_PROVIDER = "Azure OpenAI"
+
+
+def get_utc_now() -> str:
+
+    return (
+        datetime.now(timezone.utc)
+        .strftime("%Y-%m-%d %H:%M:%S.%f")[:-3]
+        + "+00"
+    )
+
+
 class AzureOpenAIMatchingAgent:
 
+    @observe()
     def validate(
 
         self,
@@ -107,9 +132,50 @@ Do not return markdown.
 Do not explain outside JSON.
 """
 
+        completion_start_time = get_utc_now()
+
         try:
 
-            output = AzureOpenAIClient.complete(prompt)
+            client = AzureOpenAIClient.client()
+
+            response = client.chat.completions.create(
+
+                model=settings.AZURE_OPENAI_DEPLOYMENT,
+
+                name="intelligent-matching",
+
+                messages=[
+                    {
+                        "role": "system",
+                        "content": "You are ReconAI Intelligent Matching Agent."
+                    },
+                    {
+                        "role": "user",
+                        "content": prompt
+                    }
+                ],
+
+                metadata={
+
+                    "agent_id": AGENT_ID,
+
+                    "agent_name": AGENT_NAME,
+
+                    "usecase_id": USECASE_ID,
+
+                    "environment": ENVIRONMENT,
+
+                    "llm_provider": LLM_PROVIDER,
+
+                    "node": "intelligent_matching",
+
+                    "completion_start_time": completion_start_time,
+
+                }
+
+            )
+
+            output = response.choices[0].message.content
 
             result = JsonParser.parse(output)
 
@@ -119,19 +185,34 @@ Do not explain outside JSON.
 
         return {
 
-            "decision": result.get("decision", "REVIEW"),
+            "decision": result.get(
+                "decision",
+                "REVIEW"
+            ),
 
-            "confidence": result.get("confidence", score),
+            "confidence": result.get(
+                "confidence",
+                score
+            ),
 
             "reason": result.get(
                 "reason",
                 "AI review unavailable; defaulted to rule engine score."
             ),
 
-            "matched_fields": result.get("matched_fields", []),
+            "matched_fields": result.get(
+                "matched_fields",
+                []
+            ),
 
-            "mismatched_fields": result.get("mismatched_fields", []),
+            "mismatched_fields": result.get(
+                "mismatched_fields",
+                []
+            ),
 
-            "risk": result.get("risk", "LOW")
+            "risk": result.get(
+                "risk",
+                "LOW"
+            )
 
         }

@@ -1,4 +1,8 @@
 import json
+from datetime import datetime
+from datetime import timezone
+
+from langfuse import observe
 
 from app.agents.common.azure_client import (
     AzureOpenAIClient,
@@ -11,8 +15,29 @@ from app.agents.common.json_parser import (
 from app.core.config import settings
 
 
+USECASE_ID = "ecb6bd82-1937-4530-a528-0476d41f5654"
+
+AGENT_ID = 173
+
+AGENT_NAME = "Exception Analysis"
+
+ENVIRONMENT = "production"
+
+LLM_PROVIDER = "Azure OpenAI"
+
+
+def get_utc_now() -> str:
+
+    return (
+        datetime.now(timezone.utc)
+        .strftime("%Y-%m-%d %H:%M:%S.%f")[:-3]
+        + "+00"
+    )
+
+
 class AzureOpenAIExceptionAgent:
 
+    @observe()
     def analyze(
         self,
         context: dict
@@ -123,14 +148,40 @@ JSON Schema:
 {json.dumps(schema, indent=2)}
 """
 
-        response = client.responses.create(
+        completion_start_time = get_utc_now()
+
+        response = client.chat.completions.create(
 
             model=settings.AZURE_OPENAI_DEPLOYMENT,
 
-            input=prompt
+            name="exception-analysis-1",
+
+            messages=[
+                {
+                    "role": "system",
+                    "content": (
+                        "You are the Exception Analysis Agent for "
+                        "ReconSphere AI."
+                    )
+                },
+                {
+                    "role": "user",
+                    "content": prompt
+                }
+            ],
+
+            metadata={
+                "agent_id": AGENT_ID,
+                "agent_name": AGENT_NAME,
+                "usecase_id": USECASE_ID,
+                "environment": ENVIRONMENT,
+                "llm_provider": LLM_PROVIDER,
+                "node": "exception_analysis_1",
+                "completion_start_time": completion_start_time,
+            }
 
         )
 
-        return JsonParser.parse(
-            response.output_text
-        )
+        output = response.choices[0].message.content
+
+        return JsonParser.parse(output)

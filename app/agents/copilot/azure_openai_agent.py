@@ -1,12 +1,41 @@
 import json
+from datetime import datetime
+from datetime import timezone
+
+from langfuse import observe
 
 from app.agents.common.azure_client import (
     AzureOpenAIClient
 )
 
+from app.core.config import (
+    settings
+)
+
+
+USECASE_ID = "ecb6bd82-1937-4530-a528-0476d41f5654"
+
+AGENT_ID = 175
+
+AGENT_NAME = "ReconAI Copilot"
+
+ENVIRONMENT = "production"
+
+LLM_PROVIDER = "Azure OpenAI"
+
+
+def get_utc_now() -> str:
+
+    return (
+        datetime.now(timezone.utc)
+        .strftime("%Y-%m-%d %H:%M:%S.%f")[:-3]
+        + "+00"
+    )
+
 
 class AzureOpenAICopilotAgent:
 
+    @observe()
     def chat(
         self,
         question,
@@ -101,14 +130,52 @@ When platform data exists:
 4. Recommend next operational actions.
 
 Never fabricate transactions, cases, exceptions, or statistics.
-
 """
+
+        completion_start_time = get_utc_now()
 
         try:
 
-            return AzureOpenAIClient.complete(
-                prompt
+            client = AzureOpenAIClient.client()
+
+            response = client.chat.completions.create(
+
+                model=settings.AZURE_OPENAI_DEPLOYMENT,
+
+                name="reconai-copilot",
+
+                messages=[
+                    {
+                        "role": "system",
+                        "content": "You are the ReconAI Copilot."
+                    },
+                    {
+                        "role": "user",
+                        "content": prompt
+                    }
+                ],
+
+                metadata={
+
+                    "agent_id": AGENT_ID,
+
+                    "agent_name": AGENT_NAME,
+
+                    "usecase_id": USECASE_ID,
+
+                    "environment": ENVIRONMENT,
+
+                    "llm_provider": LLM_PROVIDER,
+
+                    "node": "reconai_copilot",
+
+                    "completion_start_time": completion_start_time,
+
+                }
+
             )
+
+            return response.choices[0].message.content
 
         except Exception:
 

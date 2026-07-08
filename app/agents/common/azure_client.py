@@ -1,6 +1,9 @@
+from langfuse import get_client
 from openai import OpenAI
 
 from app.core.config import settings
+
+langfuse = get_client()
 
 
 class AzureOpenAIClient:
@@ -27,8 +30,11 @@ class AzureOpenAIClient:
         return cls._client
 
     @classmethod
-    def complete(cls, prompt, temperature=0):
-        """Single entry point for all agents. Deterministic, resilient."""
+    def complete(
+        cls,
+        prompt,
+        temperature=0
+    ):
 
         response = cls.client().responses.create(
 

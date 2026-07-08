@@ -20,6 +20,10 @@ class Settings(BaseSettings):
     AZURE_SQL_SERVER: str
     AZURE_SQL_DATABASE: str
 
+    LANGFUSE_SECRET_KEY: str
+    LANGFUSE_PUBLIC_KEY: str
+    LANGFUSE_BASE_URL: str
+
     model_config = SettingsConfigDict(
         env_file=".env",
         extra="ignore"
