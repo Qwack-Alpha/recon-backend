@@ -1,6 +1,11 @@
-from openai import OpenAI
+from langfuse import get_client
+from langfuse.openai import OpenAI
 
 from app.core.config import settings
+
+
+# Initialize Langfuse once
+langfuse = get_client()
 
 
 class AzureOpenAIClient:
@@ -34,7 +39,8 @@ class AzureOpenAIClient:
         **kwargs
     ):
 
-        # Ignore any metadata for now.
+        # We are intentionally ignoring metadata for now.
+        # First verify that Langfuse captures traces.
         kwargs.pop("metadata", None)
 
         response = cls.client().responses.create(
